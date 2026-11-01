@@ -239,7 +239,9 @@
         <div class="field"><label>&nbsp;</label><button class="btn primary" onclick="runReport()">Generate</button></div>
         <div class="field"><label>&nbsp;</label><button class="btn ghost" onclick="window.print()">Print / PDF</button></div>
         <div class="field"><label>&nbsp;</label><button class="btn ghost" onclick="exportReportCSV()">Export CSV</button></div>
+        <div class="field"><label>&nbsp;</label><button class="btn accent" onclick="exportMonthlyExcel()">Monthly Excel (per product)</button></div>
       </div>
+      <div class="note no-print" style="margin-bottom:16px">“Monthly Excel (per product)” exports sales and inventory broken down by product and month across the selected From–To range — one workbook with five sheets for comparison and analysis.</div>
       <div id="reportBody"></div>
     </section>
 
@@ -412,6 +414,7 @@
 </div>
 
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* ============================================================
@@ -1205,6 +1208,57 @@ function exportReportCSV(){
   if(!window._reportCSV){toast('Generate a report first');return;}
   const b=new Blob([window._reportCSV],{type:'text/csv'});const u=URL.createObjectURL(b);
   const a=document.createElement('a');a.href=u;a.download=`${window._reportName}.csv`;a.click();URL.revokeObjectURL(u);
+}
+function monthEndDate(mo){const [y,m]=mo.split('-').map(Number);const d=new Date(y,m,0).getDate();return mo+'-'+String(d).padStart(2,'0');}
+function round2(v){return Math.round((Number(v)||0)*100)/100;}
+function exportMonthlyExcel(){
+  if(typeof XLSX==='undefined'){toast('Excel tool still loading — connect once, then retry.');return;}
+  const f=repFrom.value||'1970-01-01', t=repTo.value||today();
+  const months=monthList(f,t);
+  // products active in the range (any movement in range) or still holding stock at end
+  const active=products.filter(p=>!p.deleted&&(
+    movements.some(m=>!m.deleted&&m.product_id===p.id&&m.date>=f&&m.date<=t)||Math.abs(qtyOnHand(p.id,t))>1e-9))
+    .sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  if(!months.length||!active.length){toast('No data in this period');return;}
+  const build=(metric)=>{
+    const rows=[['Product','Code',...months,'Total']];
+    const totals=months.map(()=>0); let grand=0;
+    const snapshot=(metric==='closeqty'||metric==='closeval');
+    active.forEach(p=>{
+      const vals=months.map(mo=>{
+        const ms=movements.filter(m=>!m.deleted&&m.product_id===p.id&&m.date.slice(0,7)===mo);
+        if(metric==='value')  return ms.filter(m=>m.type==='out').reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0);
+        if(metric==='qty')    return ms.filter(m=>m.type==='out').reduce((s,m)=>s+Math.abs(m.qty),0);
+        if(metric==='profit') return ms.filter(m=>m.type==='out').reduce((s,m)=>s+Math.abs(m.qty)*(m.unit_price-unitCost(p)),0);
+        if(metric==='closeqty')return qtyOnHand(p.id,monthEndDate(mo));
+        if(metric==='closeval')return qtyOnHand(p.id,monthEndDate(mo))*unitCost(p);
+        return 0;
+      });
+      vals.forEach((v,i)=>totals[i]+=v);
+      const rowTot = snapshot ? vals[vals.length-1] : vals.reduce((a,b)=>a+b,0);
+      grand += rowTot;
+      rows.push([p.name,p.sku||'',...vals.map(round2),round2(rowTot)]);
+    });
+    const tot = snapshot ? totals.map(round2) : totals.map(round2);
+    rows.push([snapshot?'Total (month-end)':'Total','',...tot,round2(grand)]);
+    return XLSX.utils.aoa_to_sheet(rows);
+  };
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,build('value'),'Sales value');
+  XLSX.utils.book_append_sheet(wb,build('qty'),'Sales qty');
+  XLSX.utils.book_append_sheet(wb,build('profit'),'Gross profit');
+  XLSX.utils.book_append_sheet(wb,build('closeqty'),'Inventory qty');
+  XLSX.utils.book_append_sheet(wb,build('closeval'),'Inventory value');
+  // cover sheet with context
+  const cover=[[org.name],['Monthly performance by product'],['Period',f+' to '+t],['Currency',org.currency],
+    ['Costing',org.costing==='average'?'Weighted average':'Standard cost'],['Generated',today()],[],
+    ['Sheets:'],['Sales value','revenue of sales per product per month'],['Sales qty','units sold per product per month'],
+    ['Gross profit','sales value minus cost of goods sold'],['Inventory qty','closing stock on hand at each month-end'],
+    ['Inventory value','closing stock valued at product cost at each month-end']];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(cover),'About');
+  wb.SheetNames.unshift(wb.SheetNames.pop()); // move About to front
+  XLSX.writeFile(wb,`${org.name.replace(/[^a-z0-9]+/gi,'_')}_monthly_${f}_${t}.xlsx`);
+  toast('Excel exported');
 }
 
 /* ---------- Settings & team ---------- */
