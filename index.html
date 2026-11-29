@@ -340,14 +340,21 @@
         <option value="out">Stock out (sale)</option>
         <option value="adjustment">Adjustment</option></select></div>
     <div class="field"><label>Date</label><input type="date" id="mDate"></div>
-    <div class="field" id="mBasisField"><label>Price basis</label><select id="mBasis" onchange="updatePriceLabels()">
+    <div class="field" id="mBasisField"><label>Price basis</label><select id="mBasis" onchange="updatePriceLabels();refreshNewPrices()">
       <option value="total">Total amount for the quantity</option>
       <option value="unit">Per unit price</option></select></div>
     <div class="grid2">
-      <div class="field"><label id="mQtyLabel">Quantity</label><input id="mQty" type="number" step="any"></div>
-      <div class="field" id="mPriceField"><label id="mPriceLabel">Unit price</label><input id="mPrice" type="number" step="any"></div>
+      <div class="field"><label id="mQtyLabel">Quantity</label><input id="mQty" type="number" step="any" oninput="refreshNewPrices()"></div>
+      <div class="field" id="mPriceField"><label id="mPriceLabel">Unit price</label><input id="mPrice" type="number" step="any" oninput="refreshNewPrices()"></div>
     </div>
     <div class="note" id="mAdjNote" style="display:none">Adjustments are valued automatically at the product's current cost.</div>
+    <div id="mUpdatePriceWrap" style="display:none;margin-bottom:10px">
+      <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px"><input type="checkbox" id="mUpdatePrice" checked style="width:auto" onchange="toggleNewPrices()"> Update this product's cost &amp; sale price</label>
+      <div class="grid2" id="mNewPriceRow" style="margin-top:8px">
+        <div class="field"><label>New cost price (per unit)</label><input id="mNewCost" type="number" step="any" oninput="_newCostTouched=true"></div>
+        <div class="field"><label>New sale price (per unit)</label><input id="mNewSale" type="number" step="any" oninput="_newSaleTouched=true"></div>
+      </div>
+    </div>
     <div class="grid2" id="mPartyRow">
       <div class="field"><label id="mPartyLabel">Customer</label><select id="mParty"></select></div>
       <div class="field"><label>Payment</label><select id="mPaid">
@@ -878,6 +885,16 @@ function fillParty(t){
 function selectedUnit(){const p=products.find(x=>x.id===mProduct.value);return p&&p.unit?p.unit:'';}
 function refreshQtyUnit(){const u=selectedUnit();const base=mType.value==='adjustment'?'Quantity (+/-)':'Quantity';
   mQtyLabel.textContent=base+(u?' — in '+u:'');}
+let _newCostTouched=false,_newSaleTouched=false;
+function toggleNewPrices(){document.getElementById('mNewPriceRow').style.display=mUpdatePrice.checked?'grid':'none';}
+function purchaseUnitEntered(){const qtyAbs=Math.abs(+mQty.value||0);const entered=+mPrice.value||0;return mBasis.value==='total'?(qtyAbs?entered/qtyAbs:0):entered;}
+function refreshNewPrices(){
+  if(mType.value!=='in'||mId.value)return;                 // only when recording a new purchase
+  const prod=products.find(x=>x.id===mProduct.value);if(!prod)return;
+  const unit=purchaseUnitEntered();
+  if(!_newCostTouched)mNewCost.value = unit?round2(unit):(prod.cost_price||'');
+  if(!_newSaleTouched&&!mNewSale.value)mNewSale.value = prod.sale_price||'';
+}
 function updatePriceLabels(){
   const t=mType.value, total=mBasis.value==='total';
   mPriceLabel.textContent = total
@@ -895,6 +912,9 @@ function onMovTypeChange(){const t=mType.value;
   document.getElementById('mBasisField').style.display=adj?'none':'';
   document.getElementById('mPriceField').style.display=adj?'none':'';
   document.getElementById('mAdjNote').style.display=adj?'':'none';
+  const purchase = t==='in' && !mId.value;
+  document.getElementById('mUpdatePriceWrap').style.display=purchase?'':'none';
+  if(purchase){_newCostTouched=false;_newSaleTouched=false;toggleNewPrices();refreshNewPrices();}
   if(!adj)fillParty(t);
   updatePriceLabels();
 }
@@ -920,7 +940,7 @@ function openMovement(id, presetType){
     mTitle.textContent=ty==='out'?'Record sale':ty==='in'?'Record purchase':'Stock adjustment';
     mId.value='';mType.value=ty;mDate.value=today();mQty.value='';mPrice.value='';mRef.value='';mPaid.value='true';onMovTypeChange();
   }
-  mProduct.onchange=()=>{const p=products.find(x=>x.id===mProduct.value);if(mType.value==='in'&&p&&p.supplier_id)mParty.value=p.supplier_id;refreshQtyUnit();};
+  mProduct.onchange=()=>{const p=products.find(x=>x.id===mProduct.value);if(mType.value==='in'&&p&&p.supplier_id)mParty.value=p.supplier_id;refreshQtyUnit();_newCostTouched=false;_newSaleTouched=false;mNewSale.value='';refreshNewPrices();};
   document.getElementById('movOverlay').classList.add('open');
 }
 async function saveMovement(){
@@ -942,7 +962,17 @@ async function saveMovement(){
     supplier_id:mType.value==='in'?(mParty.value||null):null,
     customer_id:mType.value==='out'?(mParty.value||null):null,deleted:false};
   await localWrite('movements',m);
-  await loadLocal();closeModal('movOverlay');renderMovements();renderDashboard();
+  // optional: update the product's master cost & sale price on a new purchase
+  if(mType.value==='in'&&!mId.value&&document.getElementById('mUpdatePrice').checked){
+    const prod=await getOne('products',mProduct.value);
+    if(prod){
+      const nc=+mNewCost.value, ns=+mNewSale.value;
+      if(nc)prod.cost_price=nc; else if(unit)prod.cost_price=unit;
+      if(ns)prod.sale_price=ns;
+      await localWrite('products',prod);
+    }
+  }
+  await loadLocal();closeModal('movOverlay');renderMovements();renderProducts();renderDashboard();
 }
 function partyName(m){
   if(m.type==='in'&&m.supplier_id){const s=suppliers.find(x=>x.id===m.supplier_id);return s?s.name:'';}
