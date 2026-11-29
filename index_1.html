@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0f3d2e" />
+<link rel="manifest" href="manifest.json" />
+<title>StockTrack — Team Inventory & Reports</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Spline+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f1ea;--surface:#fffdf8;--ink:#1c2620;--muted:#5e6b62;--line:#e2dccf;
+    --green:#0f3d2e;--green-soft:#16513c;--accent:#c8742f;--pos:#1f7a4d;--neg:#b2402f;--warn:#b8860b;
+    --shadow:0 1px 2px rgba(28,38,32,.06),0 8px 24px rgba(28,38,32,.06);--radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:'Spline Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;font-size:15px;line-height:1.5}
+  h1,h2,h3,.serif{font-family:'Fraunces',Georgia,serif}
+  .app{max-width:1100px;margin:0 auto;padding:0 16px 120px;display:none}
+  header.top{position:sticky;top:0;z-index:30;background:var(--green);color:#f4f1ea;margin:0 -16px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--accent)}
+  header.top .brand{display:flex;align-items:center;gap:10px}
+  header.top .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;font-family:'Fraunces',serif;font-weight:700;color:#fff;font-size:18px}
+  header.top h1{font-size:19px;font-weight:600}
+  header.top .right{display:flex;align-items:center;gap:14px}
+  .sync{display:flex;align-items:center;gap:7px;font-size:12.5px;opacity:.9}
+  .dot{width:8px;height:8px;border-radius:50%;background:#7fd1a8;box-shadow:0 0 0 3px rgba(127,209,168,.2)}
+  .dot.off{background:#e0a45c;box-shadow:0 0 0 3px rgba(224,164,92,.2)}
+  .dot.syncing{background:#f0d264;animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.4}}
+  nav.tabs{display:flex;gap:4px;overflow-x:auto;background:var(--green);margin:0 -16px;padding:0 12px;position:sticky;top:60px;z-index:29;-webkit-overflow-scrolling:touch}
+  nav.tabs button{background:none;border:none;color:#cfe0d6;font:inherit;font-size:14px;padding:11px 14px 13px;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
+  nav.tabs button.active{color:#fff;border-bottom-color:var(--accent);font-weight:600}
+  main{padding-top:22px}
+  .view{display:none;animation:fade .25s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .section-title{font-size:22px;font-weight:600}
+  .section-sub{color:var(--muted);font-size:13.5px;margin-bottom:18px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:22px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+  .card .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  .card .value{font-family:'Fraunces',serif;font-size:25px;font-weight:600;margin-top:6px;line-height:1.1}
+  .card .value.small{font-size:20px}
+  .card .sub{font-size:12.5px;color:var(--muted);margin-top:4px}
+  .pos{color:var(--pos)}.neg{color:var(--neg)}.warn{color:var(--warn)}
+  button.btn{font:inherit;font-weight:600;font-size:14px;border-radius:10px;padding:10px 16px;cursor:pointer;border:1px solid transparent;transition:.15s}
+  .btn.primary{background:var(--green);color:#fff}.btn.primary:hover{background:var(--green-soft)}
+  .btn.ghost{background:var(--surface);color:var(--green);border-color:var(--line)}.btn.ghost:hover{border-color:var(--green)}
+  .btn.small{padding:6px 11px;font-size:13px}
+  .btn.danger{background:none;color:var(--neg);border-color:transparent}
+  .btn[disabled]{opacity:.4;cursor:not-allowed}
+  .table-wrap{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
+  th{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);background:#faf7f0;font-weight:600}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#faf7f0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 9px;border-radius:99px}
+  .pill.in{background:#e3f1e9;color:var(--pos)}.pill.out{background:#f8e6e2;color:var(--neg)}.pill.adj{background:#f3ecda;color:var(--warn)}
+  .pill.low{background:#f8e6e2;color:var(--neg)}
+  .pill.role{background:#e8efe9;color:var(--green);text-transform:capitalize}
+  .muted{color:var(--muted)}
+  .empty{padding:40px 20px;text-align:center;color:var(--muted)}
+  .overlay{position:fixed;inset:0;background:rgba(20,28,23,.45);display:none;z-index:50;align-items:flex-end;justify-content:center}
+  .overlay.open{display:flex}
+  .modal{background:var(--surface);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:22px 20px 28px;max-height:92vh;overflow:auto;animation:slideup .25s ease}
+  @keyframes slideup{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+  @media(min-width:600px){.overlay{align-items:center}.modal{border-radius:18px}}
+  .modal h3{font-size:20px;margin-bottom:16px}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px;font-weight:500}
+  .field input,.field select,.field textarea{width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  .field input:focus,.field select:focus{outline:none;border-color:var(--green)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .modal-actions{display:flex;gap:10px;margin-top:18px}
+  .modal-actions .btn{flex:1}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
+  .filters .field{margin:0}
+  .search{flex:1;min-width:160px}
+  .fab{position:fixed;right:18px;bottom:24px;z-index:40;border:none;background:var(--accent);color:#fff;width:56px;height:56px;border-radius:50%;font-size:28px;cursor:pointer;box-shadow:0 6px 20px rgba(200,116,47,.45);display:grid;place-items:center}
+  .report-head{display:flex;justify-content:space-between;align-items:baseline;margin:24px 0 10px}
+  .report-head h3{font-size:18px}
+  .note{font-size:12.5px;color:var(--muted);background:#faf7f0;border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin-top:14px}
+  /* Auth screen */
+  #auth{display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px}
+  .auth-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:30px 26px;width:100%;max-width:400px}
+  .auth-card .logo{width:48px;height:48px;border-radius:12px;background:var(--green);display:grid;place-items:center;font-family:'Fraunces',serif;font-weight:700;color:#fff;font-size:26px;margin-bottom:16px}
+  .auth-card h2{font-size:24px;margin-bottom:4px}
+  .auth-card p.sub{color:var(--muted);font-size:14px;margin-bottom:20px}
+  .auth-toggle{text-align:center;margin-top:14px;font-size:13.5px;color:var(--muted)}
+  .auth-toggle a{color:var(--green);font-weight:600;cursor:pointer}
+  .err{background:#f8e6e2;color:var(--neg);font-size:13px;padding:9px 12px;border-radius:9px;margin-bottom:12px;display:none}
+  .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:99px;font-size:13.5px;z-index:80;opacity:0;transition:.25s;pointer-events:none}
+  .toast.show{opacity:1}
+  .setup-banner{background:#fbe6cf;border:1px solid var(--accent);color:#7a4a16;padding:12px 16px;border-radius:12px;margin-bottom:18px;font-size:13.5px}
+  .orgrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;background:#fff}
+  .orgrow:hover{border-color:var(--green)}
+  .orgrow.active{border-color:var(--green);background:#f1f6f2}
+  @media print{header.top,nav.tabs,.fab,.filters .btn,.no-print{display:none!important}body{background:#fff}.app{padding:0}}
+</style>
+</head>
+<body>
+
+<!-- ===================== AUTH SCREEN ===================== -->
+<div id="auth">
+  <div class="auth-card">
+    <div class="logo">S</div>
+    <h2 class="serif" id="authTitle">Welcome back</h2>
+    <p class="sub" id="authSub">Sign in to your team's stock</p>
+    <div class="err" id="authErr"></div>
+    <div id="authForm">
+      <div class="field"><label>Email</label><input id="authEmail" type="email" autocomplete="email"></div>
+      <div class="field"><label>Password</label><input id="authPass" type="password" autocomplete="current-password"></div>
+      <button class="btn primary" style="width:100%" id="authBtn" onclick="doAuth()">Sign in</button>
+      <div class="auth-toggle" id="authToggle">New here? <a onclick="toggleAuth()">Create an account</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- Company switcher -->
+<div class="overlay" id="orgSwitchOverlay">
+  <div class="modal">
+    <h3 class="serif">Your companies</h3>
+    <div id="orgSwitchList" style="margin-bottom:14px"></div>
+    <button class="btn primary" style="width:100%" onclick="newCompanyFromSwitcher()">+ Create another company</button>
+    <div class="modal-actions"><button class="btn ghost" onclick="closeModal('orgSwitchOverlay')">Close</button></div>
+  </div>
+</div>
+
+<!-- ===================== FIRST-RUN: CREATE TEAM ===================== -->
+<div class="overlay" id="orgOverlay">
+  <div class="modal">
+    <h3 class="serif">Create your business</h3>
+    <p class="section-sub">You'll be the owner. You can invite your team afterwards.</p>
+    <div class="field"><label>Business name</label><input id="orgName" placeholder="e.g. Kigali Supplies Ltd"></div>
+    <div class="field"><label>Currency code</label><input id="orgCur" value="RWF"></div>
+    <button class="btn primary" style="width:100%" onclick="createOrg()">Create</button>
+  </div>
+</div>
+
+<!-- ===================== MAIN APP ===================== -->
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand" onclick="openOrgSwitch()" style="cursor:pointer"><div class="logo">S</div><h1 id="bizName">StockTrack</h1><span style="opacity:.7;font-size:13px">▾</span></div>
+    <div class="right">
+      <div class="sync"><span class="dot" id="netdot"></span><span id="netlabel">Online</span></div>
+    </div>
+  </header>
+  <nav class="tabs" id="tabs">
+    <button data-view="dashboard" class="active">Dashboard</button>
+    <button data-view="products">Products</button>
+    <button data-view="movements">Movements</button>
+    <button data-view="expenses">Expenses</button>
+    <button data-view="financing" id="tabFinancing">Financing</button>
+    <button data-view="contacts">Contacts</button>
+    <button data-view="reports">Reports</button>
+    <button data-view="settings">Settings</button>
+  </nav>
+  <main>
+    <section class="view active" id="dashboard">
+      <div class="section-title serif">Overview</div>
+      <div class="section-sub" id="dashWho"></div>
+      <div class="cards" id="dashCards"></div>
+      <div class="report-head"><h3 class="serif">Low stock</h3></div>
+      <div class="table-wrap" id="lowStock"></div>
+    </section>
+
+    <section class="view" id="products">
+      <div class="row"><div><div class="section-title serif">Products</div><div class="section-sub">Catalogue and stock on hand</div></div>
+        <button class="btn primary" id="addProdBtn" onclick="openProduct()">+ Add product</button></div>
+      <div class="filters">
+        <div class="field search"><label>Search</label><input id="prodSearch" placeholder="Name or code…" oninput="renderProducts()"></div>
+        <div class="field"><label>Category</label><select id="prodCat" onchange="renderProducts()"></select></div>
+      </div>
+      <div class="table-wrap" id="prodTable"></div>
+    </section>
+
+    <section class="view" id="movements">
+      <div class="row"><div><div class="section-title serif">Movements</div><div class="section-sub">Sales, purchases and adjustments</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" onclick="openMovement(null,'out')">Record sales</button>
+          <button class="btn ghost" onclick="openMovement(null,'in')">Increase stock (purchases)</button>
+          <button class="btn ghost" onclick="openMovement(null,'adjustment')">Stock adjustment</button>
+          <button class="btn ghost" onclick="scanToSell()">⌖ Scan to sell</button>
+        </div></div>
+      <div class="filters">
+        <div class="field"><label>Product</label><select id="movProduct" onchange="renderMovements()"></select></div>
+        <div class="field"><label>Type</label><select id="movType" onchange="renderMovements()">
+          <option value="">All</option><option value="in">Stock in</option><option value="out">Stock out</option><option value="adjustment">Adjustment</option></select></div>
+        <div class="field"><label>From</label><input type="date" id="movFrom" onchange="renderMovements()"></div>
+        <div class="field"><label>To</label><input type="date" id="movTo" onchange="renderMovements()"></div>
+      </div>
+      <div id="movTable"></div>
+    </section>
+
+    <section class="view" id="contacts">
+      <div class="row"><div><div class="section-title serif">Contacts</div><div class="section-sub">Suppliers and customers, with outstanding balances</div></div>
+        <button class="btn primary" id="addContactBtn" onclick="openContact()">+ Add</button></div>
+      <div class="filters">
+        <div class="field"><label>Show</label><select id="contactKind" onchange="renderContacts()">
+          <option value="customers">Customers</option><option value="suppliers">Suppliers</option></select></div>
+        <div class="field search"><label>Search</label><input id="contactSearch" placeholder="Name…" oninput="renderContacts()"></div>
+      </div>
+      <div class="table-wrap" id="contactTable"></div>
+    </section>
+
+    <section class="view" id="expenses">
+      <div class="row"><div><div class="section-title serif">Expenses</div><div class="section-sub">Operating costs (not stock purchases)</div></div>
+        <button class="btn primary" id="addExpenseBtn" onclick="openExpense()">+ Add expense</button></div>
+      <div class="filters">
+        <div class="field"><label>Category</label><select id="expCat" onchange="renderExpenses()"></select></div>
+        <div class="field"><label>From</label><input type="date" id="expFrom" onchange="renderExpenses()"></div>
+        <div class="field"><label>To</label><input type="date" id="expTo" onchange="renderExpenses()"></div>
+      </div>
+      <div id="expTable"></div>
+    </section>
+
+    <section class="view" id="financing">
+      <div class="section-title serif">Financing</div>
+      <div class="section-sub">Owner's equity and bank loans</div>
+
+      <div class="row" style="margin-top:8px"><h3 class="serif" style="font-size:18px">Owner's equity</h3>
+        <button class="btn primary" id="addEquityBtn" onclick="openEquity()">+ Capital / drawing</button></div>
+      <div class="cards" id="equityCards" style="margin-top:12px"></div>
+      <div id="equityTable"></div>
+
+      <div class="row" style="margin-top:26px"><h3 class="serif" style="font-size:18px">Bank loans</h3>
+        <button class="btn primary" id="addLoanBtn" onclick="openLoan()">+ Add loan</button></div>
+      <div class="cards" id="loanCards" style="margin-top:12px"></div>
+      <div id="loanList"></div>
+    </section>
+
+    <section class="view" id="reports">
+      <div class="section-title serif">Financial report</div>
+      <div class="section-sub">Choose any period to generate a statement</div>
+      <div class="filters no-print">
+        <div class="field"><label>Report</label><select id="repType" onchange="runReport()">
+          <option value="pnl">Profit &amp; Loss</option>
+          <option value="cash">Cash flow</option>
+          <option value="expenses">Expenses by category</option>
+          <option value="valuation">Inventory valuation</option>
+          <option value="aging">Stock aging</option></select></div>
+        <div class="field"><label>Period</label><select id="repPeriod" onchange="onPeriodChange()">
+          <option value="today">Today</option>
+          <option value="week">This week</option>
+          <option value="month">This month</option>
+          <option value="custom">Custom</option></select></div>
+        <div class="field"><label>From</label><input type="date" id="repFrom" onchange="repPeriod.value='custom'"></div>
+        <div class="field"><label>To</label><input type="date" id="repTo" onchange="repPeriod.value='custom'"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn primary" onclick="runReport()">Generate</button></div>
+        <div class="field"><label>&nbsp;</label><button class="btn ghost" onclick="window.print()">Print / PDF</button></div>
+        <div class="field"><label>&nbsp;</label><button class="btn ghost" onclick="exportReportCSV()">Export CSV</button></div>
+        <div class="field"><label>&nbsp;</label><button class="btn accent" onclick="exportMonthlyExcel()">Monthly Excel (per product)</button></div>
+      </div>
+      <div class="note no-print" style="margin-bottom:16px">“Monthly Excel (per product)” exports sales and inventory broken down by product and month across the selected From–To range — one workbook with five sheets for comparison and analysis.</div>
+      <div id="reportBody"></div>
+    </section>
+
+    <section class="view" id="settings">
+      <div class="section-title serif">Settings</div>
+      <div class="section-sub">Business profile and team</div>
+      <div id="setupBanner"></div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="field"><label>Business name</label><input id="setBiz" disabled></div>
+        <div class="grid2">
+          <div class="field"><label>Currency code</label><input id="setCur" disabled></div>
+          <div class="field"><label>Costing method</label><select id="setCost" disabled>
+            <option value="standard">Standard (product cost price)</option>
+            <option value="average">Weighted average (from purchases)</option>
+          </select></div>
+        </div>
+        <button class="btn primary small" id="saveOrgBtn" onclick="saveOrg()" style="display:none">Save business settings</button>
+      </div>
+
+      <div class="card" id="teamCard" style="margin-bottom:16px;display:none">
+        <div class="row" style="margin-bottom:6px"><strong>Team members</strong>
+          <button class="btn ghost small" onclick="openInvite()">+ Invite member</button></div>
+        <div class="section-sub">Owners manage roles. A person must sign up first before you can invite them.</div>
+        <div id="teamList"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:10px"><strong>Account</strong></div>
+        <div class="section-sub" id="acctInfo"></div>
+        <button class="btn ghost small" onclick="signOut()">Sign out</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<button class="fab" id="fab" onclick="quickAdd()">+</button>
+<div class="toast" id="toast"></div>
+
+<!-- Product modal -->
+<div class="overlay" id="prodOverlay">
+  <div class="modal">
+    <h3 class="serif" id="prodTitle">Add product</h3>
+    <input type="hidden" id="pId">
+    <div class="grid2">
+      <div class="field"><label>Code</label><input id="pSku" placeholder="BEV-001"></div>
+      <div class="field"><label>Category</label><input id="pCategory" placeholder="Beverages"></div>
+    </div>
+    <div class="field"><label>Product name</label><input id="pName" placeholder="Coffee 250g"></div>
+    <div class="grid2">
+      <div class="field"><label>Unit</label><input id="pUnit" value="pcs"></div>
+      <div class="field"><label>Opening quantity</label><input id="pOpening" type="number" step="any" value="0"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Cost price</label><input id="pCost" type="number" step="any" value="0"></div>
+      <div class="field"><label>Sale price</label><input id="pSale" type="number" step="any" value="0"></div>
+    </div>
+    <div class="field"><label>Reorder level</label><input id="pReorder" type="number" step="any" value="0"></div>
+    <div class="field"><label>Barcode</label>
+      <div style="display:flex;gap:8px"><input id="pBarcode" style="flex:1" placeholder="scan or type">
+      <button type="button" class="btn ghost" onclick="scanForProduct()">Scan</button></div></div>
+    <div class="field"><label>Default supplier (optional)</label><select id="pSupplier"></select></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('prodOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveProduct()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Movement modal -->
+<div class="overlay" id="movOverlay">
+  <div class="modal">
+    <h3 class="serif" id="mTitle">Record movement</h3>
+    <input type="hidden" id="mId">
+    <div class="field"><label>Product</label><select id="mProduct"></select></div>
+    <div class="field" id="mTypeField" style="display:none"><label>Type (correct a mistake)</label>
+      <select id="mType" onchange="onMovTypeChange()">
+        <option value="in">Stock in (purchase)</option>
+        <option value="out">Stock out (sale)</option>
+        <option value="adjustment">Adjustment</option></select></div>
+    <div class="field"><label>Date</label><input type="date" id="mDate"></div>
+    <div class="field" id="mBasisField"><label>Price basis</label><select id="mBasis" onchange="updatePriceLabels()">
+      <option value="total">Total amount for the quantity</option>
+      <option value="unit">Per unit price</option></select></div>
+    <div class="grid2">
+      <div class="field"><label id="mQtyLabel">Quantity</label><input id="mQty" type="number" step="any"></div>
+      <div class="field" id="mPriceField"><label id="mPriceLabel">Unit price</label><input id="mPrice" type="number" step="any"></div>
+    </div>
+    <div class="note" id="mAdjNote" style="display:none">Adjustments are valued automatically at the product's current cost.</div>
+    <div class="grid2" id="mPartyRow">
+      <div class="field"><label id="mPartyLabel">Customer</label><select id="mParty"></select></div>
+      <div class="field"><label>Payment</label><select id="mPaid">
+        <option value="true">Paid</option><option value="false">On credit</option></select></div>
+    </div>
+    <div class="field"><label>Reference (invoice / note)</label><input id="mRef"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('movOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveMovement()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Invite modal -->
+<div class="overlay" id="inviteOverlay">
+  <div class="modal">
+    <h3 class="serif">Invite a team member</h3>
+    <p class="section-sub">They must have already signed up with this email.</p>
+    <div class="field"><label>Email</label><input id="invEmail" type="email"></div>
+    <div class="field"><label>Role</label><select id="invRole">
+      <option value="staff">Staff — record movements & view reports</option>
+      <option value="manager">Manager — also edit products, prices, delete</option>
+      <option value="owner">Owner — full control incl. team</option>
+    </select></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('inviteOverlay')">Cancel</button>
+      <button class="btn primary" onclick="sendInvite()">Add member</button>
+    </div>
+  </div>
+</div>
+
+<!-- Contact modal -->
+<div class="overlay" id="contactOverlay">
+  <div class="modal">
+    <h3 class="serif" id="contactTitle">Add contact</h3>
+    <input type="hidden" id="cId"><input type="hidden" id="cKind">
+    <div class="field"><label>Name</label><input id="cName" placeholder="e.g. Kigali Wholesale Ltd"></div>
+    <div class="grid2">
+      <div class="field"><label>Phone</label><input id="cPhone"></div>
+      <div class="field"><label>Email</label><input id="cEmail" type="email"></div>
+    </div>
+    <div class="field"><label>Note</label><input id="cNote" placeholder="optional"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('contactOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveContact()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Expense modal -->
+<div class="overlay" id="expenseOverlay">
+  <div class="modal">
+    <h3 class="serif" id="expenseTitle">Add expense</h3>
+    <input type="hidden" id="eId">
+    <div class="field"><label>Category</label><select id="eCategory"></select></div>
+    <div class="field"><label>Description</label><input id="eDesc" placeholder="e.g. October office rent"></div>
+    <div class="grid2">
+      <div class="field"><label>Amount</label><input id="eAmount" type="number" step="any"></div>
+      <div class="field"><label>Date</label><input type="date" id="eDate"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Payment</label><select id="ePaid">
+        <option value="true">Paid</option><option value="false">On credit</option></select></div>
+      <div class="field"><label>Vendor (optional)</label><select id="eVendor"></select></div>
+    </div>
+    <div class="field"><label>Reference (optional)</label><input id="eRef" placeholder="receipt / invoice no."></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('expenseOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveExpense()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Equity modal -->
+<div class="overlay" id="equityOverlay">
+  <div class="modal">
+    <h3 class="serif" id="equityTitle">Capital / drawing</h3>
+    <input type="hidden" id="qId">
+    <div class="grid2">
+      <div class="field"><label>Type</label><select id="qType">
+        <option value="contribution">Capital contribution (owner puts in)</option>
+        <option value="drawing">Drawing (owner takes out)</option></select></div>
+      <div class="field"><label>Date</label><input type="date" id="qDate"></div>
+    </div>
+    <div class="field"><label>Amount</label><input id="qAmount" type="number" step="any"></div>
+    <div class="field"><label>Note (optional)</label><input id="qNote"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('equityOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveEquity()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loan modal -->
+<div class="overlay" id="loanOverlay">
+  <div class="modal">
+    <h3 class="serif" id="loanTitle">Add loan</h3>
+    <input type="hidden" id="lId">
+    <div class="field"><label>Lender</label><input id="lLender" placeholder="e.g. Bank of Kigali"></div>
+    <div class="grid2">
+      <div class="field"><label>Principal (amount borrowed)</label><input id="lPrincipal" type="number" step="any"></div>
+      <div class="field"><label>Annual interest rate (%)</label><input id="lRate" type="number" step="any"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Start date</label><input type="date" id="lStart"></div>
+      <div class="field"><label>Number of installments</label><input id="lInstallments" type="number" step="1"></div>
+    </div>
+    <div class="field"><label>Repayment frequency</label><select id="lFreq">
+      <option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="quarterly">Quarterly</option></select></div>
+    <div class="field"><label>Note (optional)</label><input id="lNote"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('loanOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveLoan()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loan schedule modal -->
+<div class="overlay" id="scheduleOverlay">
+  <div class="modal" style="max-width:640px">
+    <h3 class="serif" id="scheduleTitle">Amortization schedule</h3>
+    <div id="scheduleBody"></div>
+    <div class="modal-actions"><button class="btn ghost" onclick="closeModal('scheduleOverlay')">Close</button></div>
+  </div>
+</div>
+
+<!-- Repayment modal -->
+<div class="overlay" id="repayOverlay">
+  <div class="modal">
+    <h3 class="serif">Record repayment</h3>
+    <input type="hidden" id="rpId"><input type="hidden" id="rpLoan">
+    <div class="field"><label id="rpLoanLabel"></label></div>
+    <div class="grid2">
+      <div class="field"><label>Principal</label><input id="rpPrincipal" type="number" step="any" oninput="rpTotal()"></div>
+      <div class="field"><label>Interest</label><input id="rpInterest" type="number" step="any" oninput="rpTotal()"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Date</label><input type="date" id="rpDate"></div>
+      <div class="field"><label>Total installment</label><input id="rpTotalFld" type="number" readonly></div>
+    </div>
+    <div class="field"><label>Note (optional)</label><input id="rpNote"></div>
+    <div class="note">The interest portion is posted automatically to the “Loan interest” expense.</div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('repayOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveRepayment()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Scanner modal -->
+<div class="overlay" id="scanOverlay">
+  <div class="modal">
+    <h3 class="serif">Scan barcode</h3>
+    <div id="reader" style="width:100%;border-radius:12px;overflow:hidden"></div>
+    <p class="section-sub" id="scanHint" style="margin-top:10px">Point the rear camera at a barcode. Allow camera access if prompted.</p>
+    <div class="modal-actions"><button class="btn ghost" onclick="closeScanner()">Cancel</button></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ============================================================
+   CONFIG — paste your two values from Supabase here
+   (Project Settings → API). The anon key is safe in client code;
+   your role rules in the database are what protect the data.
+   ============================================================ */
+const SUPABASE_URL  = 'https://nyexvxlcsbrvbqxjrlil.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_0BekR2X8QTPzs46kZK8qCw_fSbkjKwq';
+
+const CONFIGURED = !SUPABASE_URL.includes('PASTE_');
+const sb = CONFIGURED ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON) : null;
+
+/* ---------- Local cache (IndexedDB) for offline-first ---------- */
+const DB_NAME='stocktrack', DB_VER=4;
+let db;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,DB_VER);
+  r.onupgradeneeded=e=>{const d=e.target.result;
+    ['products','movements','suppliers','customers','expenses','equity','loans','loan_payments'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id'});});
+    if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'k'});
+    if(!d.objectStoreNames.contains('outbox'))d.createObjectStore('outbox',{keyPath:'key'});};
+  r.onsuccess=e=>{db=e.target.result;res()};r.onerror=e=>rej(e);});}
+function store(s,m){return db.transaction(s,m).objectStore(s);}
+function getAll(s){return new Promise(res=>{const o=[];const c=store(s,'readonly').openCursor();
+  c.onsuccess=e=>{const cur=e.target.result;if(cur){o.push(cur.value);cur.continue();}else res(o);};});}
+function getOne(s,id){return new Promise(res=>{const r=store(s,'readonly').get(id);r.onsuccess=()=>res(r.result);});}
+function put(s,v){return new Promise(res=>{store(s,'readwrite').put(v).onsuccess=()=>res();});}
+function del(s,id){return new Promise(res=>{store(s,'readwrite').delete(id).onsuccess=()=>res();});}
+function clearStore(s){return new Promise(res=>{store(s,'readwrite').clear().onsuccess=()=>res();});}
+function getMeta(k){return new Promise(res=>{const r=store('meta','readonly').get(k);r.onsuccess=()=>res(r.result?r.result.v:null);});}
+function setMeta(k,v){return put('meta',{k,v});}
+
+/* ---------- State ---------- */
+let session=null, orgId=null, role='staff', org={name:'StockTrack',currency:'RWF',costing:'standard'}, orgs=[];
+let products=[], movements=[], suppliers=[], customers=[], expenses=[], equity=[], loans=[], loanPayments=[];
+let signupMode=false, syncing=false;
+
+const EXPENSE_CATEGORIES=['Rent & premises','Salaries & wages','Utilities','Transport & logistics','Communication','Office supplies & packaging','Repairs & maintenance','Professional fees','Bank & mobile-money charges','Taxes, licenses & permits','Marketing & advertising','Insurance','Loan interest','Other / miscellaneous'];
+const LOAN_INTEREST_CAT='Loan interest';
+
+const TABLES=['suppliers','customers','products','movements','expenses','equity','loans','loan_payments'];
+const can = {
+  editProducts: ()=>['owner','manager'].includes(role),
+  editContacts: ()=>['owner','manager'].includes(role),
+  editExpenses: ()=>['owner','manager'].includes(role),
+  editFinancing:()=>['owner','manager'].includes(role),
+  seeFinancing: ()=>['owner','manager'].includes(role),
+  delete:       ()=>['owner','manager'].includes(role),
+  manageTeam:   ()=>role==='owner',
+  changeOrg:    ()=>role==='owner',
+};
+function fmt(n){n=Number(n)||0;return org.currency+' '+n.toLocaleString(undefined,{maximumFractionDigits:0});}
+function num(n){return (Number(n)||0).toLocaleString(undefined,{maximumFractionDigits:2});}
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function today(){return ymd(new Date());}
+function nowISO(){return new Date().toISOString();}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600);}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+
+/* ============================================================
+   AUTH
+   ============================================================ */
+function toggleAuth(){signupMode=!signupMode;
+  authTitle.textContent=signupMode?'Create account':'Welcome back';
+  authSub.textContent=signupMode?'Set up your login':"Sign in to your team's stock";
+  authBtn.textContent=signupMode?'Create account':'Sign in';
+  authToggle.innerHTML=signupMode?'Already have an account? <a onclick="toggleAuth()">Sign in</a>':'New here? <a onclick="toggleAuth()">Create an account</a>';}
+function showErr(m){const e=document.getElementById('authErr');e.textContent=m;e.style.display=m?'block':'none';}
+async function doAuth(){
+  if(!CONFIGURED){showErr('App not configured yet — paste your Supabase URL and anon key in the CONFIG block at the top of index.html.');return;}
+  const email=authEmail.value.trim(), pass=authPass.value;
+  if(!email||!pass){showErr('Enter email and password');return;}
+  showErr('');
+  const fn = signupMode ? sb.auth.signUp({email,password:pass}) : sb.auth.signInWithPassword({email,password:pass});
+  const {data,error}=await fn;
+  if(error){showErr(error.message);return;}
+  if(signupMode && !data.session){showErr('Account created. Check your email to confirm, then sign in.');toggleAuth();return;}
+  await onSignedIn();
+}
+async function signOut(){await sb.auth.signOut();location.reload();}
+
+async function onSignedIn(){
+  const {data}=await sb.auth.getSession();
+  session=data.session; if(!session)return;
+  // load ALL companies this user belongs to
+  const {data:mems,error}=await sb.from('memberships').select('org_id, role');
+  if(error){ // offline — fall back to cached companies
+    const cached=await getMeta('orgs'); const last=await getMeta('activeOrg');
+    if(cached&&cached.length){orgs=cached;setActiveOrg(orgs.find(o=>o.id===last)||orgs[0]);return enterApp();}
+    showErr('Could not reach server. Connect once to finish setup.');return;
+  }
+  if(!mems.length){ document.getElementById('orgOverlay').classList.add('open'); return; }
+  const {data:orgRows}=await sb.from('organizations').select('*'); // RLS returns only the user's orgs
+  orgs=mems.map(m=>{const o=(orgRows||[]).find(r=>r.id===m.org_id)||{};
+    return {id:m.org_id,role:m.role,name:o.name||'Company',currency:o.currency||'RWF',costing:o.costing||'standard'};});
+  await setMeta('orgs',orgs);
+  const last=await getMeta('activeOrg');
+  setActiveOrg(orgs.find(o=>o.id===last)||orgs[0]);
+  enterApp();
+}
+function setActiveOrg(o){
+  if(!o)return; orgId=o.id; role=o.role; org={name:o.name,currency:o.currency,costing:o.costing};
+  setMeta('activeOrg',orgId); setMeta('org',org); setMeta('role',role);
+}
+async function loadOrgRow(fromCache){
+  if(fromCache){const c=await getMeta('org');if(c)org=c;return;}
+  const {data}=await sb.from('organizations').select('*').eq('id',orgId).single();
+  if(data){org={name:data.name,currency:data.currency,costing:data.costing};await setMeta('org',org);}
+}
+async function createOrg(){
+  const name=orgName.value.trim()||'My Business';const cur=(orgCur.value||'RWF').toUpperCase();
+  const {data,error}=await sb.rpc('create_org',{org_name:name,cur});
+  if(error){toast(error.message);return;}
+  const newOrg={id:data,role:'owner',name,currency:cur,costing:'standard'};
+  orgs.push(newOrg);await setMeta('orgs',orgs);
+  setActiveOrg(newOrg);
+  closeModal('orgOverlay');
+  if(document.getElementById('app').style.display==='block'){await refreshForActiveOrg();toast('Company created');}
+  else enterApp();
+}
+async function refreshForActiveOrg(){
+  document.getElementById('bizName').textContent=org.name;
+  await loadLocal();renderAll();applyRoleUI();setNet();syncNow();
+}
+function openOrgSwitch(){
+  const el=document.getElementById('orgSwitchList');
+  el.innerHTML=orgs.map(o=>`<div class="orgrow${o.id===orgId?' active':''}" onclick="switchOrg('${o.id}')">
+    <div><strong>${esc(o.name)}</strong><div class="muted" style="font-size:12px">${o.currency} · you are ${o.role}</div></div>
+    ${o.id===orgId?'<span class="pill role">current</span>':'<span class="muted" style="font-size:13px">switch →</span>'}</div>`).join('');
+  document.getElementById('orgSwitchOverlay').classList.add('open');
+}
+async function switchOrg(id){
+  if(id===orgId){closeModal('orgSwitchOverlay');return;}
+  const o=orgs.find(x=>x.id===id);if(!o)return;
+  setActiveOrg(o);closeModal('orgSwitchOverlay');
+  await refreshForActiveOrg();
+}
+function newCompanyFromSwitcher(){closeModal('orgSwitchOverlay');orgName.value='';orgCur.value=org.currency||'RWF';document.getElementById('orgOverlay').classList.add('open');}
+
+/* ============================================================
+   SYNC ENGINE (offline-first: render from local, sync in background)
+   ============================================================ */
+function setNet(){const on=navigator.onLine;const d=document.getElementById('netdot');const l=document.getElementById('netlabel');
+  if(syncing){d.className='dot syncing';l.textContent='Syncing…';return;}
+  d.className='dot'+(on?'':' off');l.textContent=on?'Synced':'Offline — saved locally';}
+
+// queue a local row for push, stamping updated_at so latest-write-wins
+async function localWrite(table,row){
+  row.org_id=orgId; row.updated_at=nowISO();
+  await put(table,row);
+  await put('outbox',{key:table+':'+row.id,table,id:row.id});
+  scheduleSync();
+}
+async function flush(){
+  if(!CONFIGURED||!navigator.onLine||!orgId)return;
+  const items=await getAll('outbox');
+  for(const it of items){
+    const row=await getOne(it.table,it.id);
+    if(!row){await del('outbox',it.key);continue;}
+    const {error}=await sb.from(it.table).upsert(row);
+    if(!error){await del('outbox',it.key);}
+    else if(error.code==='42501'||error.code==='23505'){ // rejected by role rules or duplicate code
+      await del('outbox',it.key);
+      toast(error.code==='23505'?'A change was rejected: that code is already used.':'A change was blocked by your permissions.');
+      if(error.code==='23505'){await pull();await loadLocal();renderAll();}
+    } else {break;} // network/other: keep and retry later
+  }
+}
+async function pull(){
+  if(!CONFIGURED||!navigator.onLine||!orgId)return;
+  const lastKey='lastSync:'+orgId;
+  const last=await getMeta(lastKey)||'1970-01-01T00:00:00Z';
+  const pendingIds=new Set((await getAll('outbox')).map(o=>o.id));
+  let maxTs=last;
+  for(const t of TABLES){
+    const {data,error}=await sb.from(t).select('*').eq('org_id',orgId).gt('updated_at',last);
+    if(error)return;
+    for(const row of data){
+      if(pendingIds.has(row.id))continue;          // keep local unsynced edits
+      if(row.deleted){await del(t,row.id);} else {await put(t,row);}
+      if(row.updated_at>maxTs)maxTs=row.updated_at;
+    }
+  }
+  await setMeta(lastKey,maxTs);
+}
+let syncTimer=null;
+function scheduleSync(){clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,400);}
+async function syncNow(){
+  if(!CONFIGURED||!navigator.onLine||!orgId||syncing)return;
+  syncing=true;setNet();
+  try{await flush();await pull();await loadLocal();renderAll();}catch(e){console.warn(e);}
+  syncing=false;setNet();
+}
+window.addEventListener('online',()=>{setNet();syncNow();});
+window.addEventListener('offline',setNet);
+setInterval(()=>{if(navigator.onLine)syncNow();},25000); // keep team in step
+
+/* ============================================================
+   INVENTORY MATH (snake_case to match the database)
+   ============================================================ */
+function qtyOnHand(pid,upto){
+  const p=products.find(x=>x.id===pid);if(!p)return 0;
+  let q=Number(p.opening_qty)||0;
+  movements.filter(m=>m.product_id===pid&&(!upto||m.date<=upto)).forEach(m=>{
+    if(m.type==='in')q+=Number(m.qty);else if(m.type==='out')q-=Number(m.qty);else q+=Number(m.qty);});
+  return q;
+}
+function unitCost(p){
+  if(org.costing==='average'){
+    const ins=movements.filter(m=>m.product_id===p.id&&m.type==='in');
+    const totQ=ins.reduce((s,m)=>s+Number(m.qty),0)+(Number(p.opening_qty)||0);
+    const totV=ins.reduce((s,m)=>s+Number(m.qty)*Number(m.unit_price||0),0)+(Number(p.opening_qty)||0)*(Number(p.cost_price)||0);
+    return totQ>0?totV/totQ:Number(p.cost_price)||0;
+  }
+  return Number(p.cost_price)||0;
+}
+function inventoryValue(upto){return products.reduce((s,p)=>s+qtyOnHand(p.id,upto)*unitCost(p),0);}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function renderAll(){renderDashboard();renderProducts();renderMovements();renderExpenses();renderContacts();renderFinancing();renderTeamUI();}
+function applyRoleUI(){
+  document.getElementById('addProdBtn').style.display=can.editProducts()?'':'none';
+  document.getElementById('addContactBtn').style.display=can.editContacts()?'':'none';
+  document.getElementById('addExpenseBtn').style.display=can.editExpenses()?'':'none';
+  document.getElementById('tabFinancing').style.display=can.seeFinancing()?'':'none';
+  document.getElementById('addEquityBtn').style.display=can.editFinancing()?'':'none';
+  document.getElementById('addLoanBtn').style.display=can.editFinancing()?'':'none';
+  const v=currentView();
+  const hideFab=(v==='products'&&!can.editProducts())||(v==='contacts'&&!can.editContacts())||(v==='expenses'&&!can.editExpenses())||v==='financing';
+  document.getElementById('fab').style.display=hideFab?'none':'grid';
+}
+function currentView(){return document.querySelector('nav.tabs button.active').dataset.view;}
+function quickAdd(){
+  const v=currentView();
+  if(v==='movements')return openMovement(null,'out');
+  if(v==='contacts')return openContact();
+  if(v==='expenses')return openExpense();
+  if(v==='products')return can.editProducts()?openProduct():openMovement(null,'out');
+  return can.editProducts()?openProduct():openMovement(null,'out');
+}
+
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');document.getElementById(b.dataset.view).classList.add('active');
+  applyRoleUI();
+  const v=b.dataset.view;
+  if(v==='dashboard')renderDashboard();if(v==='products')renderProducts();if(v==='movements')renderMovements();
+  if(v==='expenses')renderExpenses();if(v==='contacts')renderContacts();if(v==='financing')renderFinancing();if(v==='settings')renderSettings();
+});
+
+function renderDashboard(){
+  dashWho.textContent=`${org.name} · you are ${role}`;
+  const invVal=inventoryValue();
+  const low=products.filter(p=>Number(p.reorder_level)>0&&qtyOnHand(p.id)<=Number(p.reorder_level));
+  const retail=products.reduce((s,p)=>s+qtyOnHand(p.id)*(Number(p.sale_price)||0),0);
+  const receivable=customers.filter(c=>!c.deleted).reduce((s,c)=>s+contactBalance('customers',c.id),0);
+  const expPayable=expenses.filter(e=>!e.deleted&&e.paid===false).reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const payable=suppliers.filter(s=>!s.deleted).reduce((s,x)=>s+contactBalance('suppliers',x.id),0)+expPayable;
+  dashCards.innerHTML=`
+    <div class="card"><div class="label">Inventory value (cost)</div><div class="value">${fmt(invVal)}</div><div class="sub">${products.length} products</div></div>
+    <div class="card"><div class="label">Retail value</div><div class="value">${fmt(retail)}</div><div class="sub">if all stock sold</div></div>
+    <div class="card"><div class="label">Potential margin</div><div class="value small ${retail-invVal>=0?'pos':'neg'}">${fmt(retail-invVal)}</div></div>
+    <div class="card"><div class="label">Low stock items</div><div class="value ${low.length?'neg':'pos'}">${low.length}</div></div>
+    <div class="card"><div class="label">Receivable (unpaid sales)</div><div class="value small ${receivable>0?'neg':'pos'}">${fmt(receivable)}</div></div>
+    <div class="card"><div class="label">Payable (purchases & expenses)</div><div class="value small ${payable>0?'warn':'pos'}">${fmt(payable)}</div></div>
+    ${can.seeFinancing()?`<div class="card"><div class="label">Loans outstanding</div><div class="value small ${loans.filter(l=>!l.deleted).reduce((s,l)=>s+loanOutstanding(l),0)>0?'warn':'pos'}">${fmt(loans.filter(l=>!l.deleted).reduce((s,l)=>s+loanOutstanding(l),0))}</div></div>
+    <div class="card"><div class="label">Owner's equity</div><div class="value small ${equityTotals().net+retainedEarnings()>=0?'pos':'neg'}">${fmt(equityTotals().net+retainedEarnings())}</div></div>`:''}`;
+  lowStock.innerHTML=low.length?`<table><thead><tr><th>Product</th><th>Code</th><th class="num">On hand</th><th class="num">Reorder at</th></tr></thead><tbody>
+    ${low.map(p=>`<tr><td>${esc(p.name)}</td><td class="muted">${esc(p.sku||'')}</td>
+      <td class="num"><span class="pill low">${num(qtyOnHand(p.id))} ${esc(p.unit||'')}</span></td>
+      <td class="num">${num(p.reorder_level)}</td></tr>`).join('')}</tbody></table>`
+    :'<div class="empty">All stock levels are healthy ✓</div>';
+}
+function categories(){return [...new Set(products.map(p=>p.category).filter(Boolean))].sort();}
+function renderProducts(){
+  const sel=prodCat,cur=sel.value;
+  sel.innerHTML='<option value="">All categories</option>'+categories().map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
+  const q=(prodSearch.value||'').toLowerCase(),cat=sel.value;
+  let list=products.filter(p=>(!cat||p.category===cat)&&((p.name||'').toLowerCase().includes(q)||(p.sku||'').toLowerCase().includes(q)));
+  prodTable.innerHTML=list.length?`<table><thead><tr><th>Product</th><th>Code</th><th class="num">On hand</th><th class="num">Cost</th><th class="num">Sale</th><th class="num">Value</th>${can.editProducts()?'<th></th>':''}</tr></thead><tbody>
+  ${list.map(p=>{const oh=qtyOnHand(p.id);const low=Number(p.reorder_level)>0&&oh<=Number(p.reorder_level);
+    return `<tr><td><strong>${esc(p.name)}</strong><div class="muted" style="font-size:12px">${esc(p.category||'')}</div></td>
+      <td class="muted">${esc(p.sku||'')}</td>
+      <td class="num ${low?'neg':''}">${num(oh)} ${esc(p.unit||'')}</td>
+      <td class="num">${num(p.cost_price)}</td><td class="num">${num(p.sale_price)}</td>
+      <td class="num">${fmt(oh*unitCost(p))}</td>
+      ${can.editProducts()?`<td class="num"><button class="btn ghost small" onclick="openProduct('${p.id}')">Edit</button></td>`:''}</tr>`;}).join('')}</tbody></table>`
+    :'<div class="empty">No products yet.</div>';
+}
+function openProduct(id){
+  if(!can.editProducts()){toast('Only owners and managers can edit products.');return;}
+  pSupplier.innerHTML='<option value="">— none —</option>'+suppliers.filter(s=>!s.deleted).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  if(id){const p=products.find(x=>x.id===id);prodTitle.textContent='Edit product';
+    pId.value=p.id;pSku.value=p.sku||'';pCategory.value=p.category||'';pName.value=p.name||'';pUnit.value=p.unit||'';
+    pOpening.value=p.opening_qty||0;pCost.value=p.cost_price||0;pSale.value=p.sale_price||0;pReorder.value=p.reorder_level||0;
+    pSupplier.value=p.supplier_id||'';pBarcode.value=p.barcode||'';
+  }else{prodTitle.textContent='Add product';['pId','pSku','pCategory','pName','pBarcode'].forEach(i=>document.getElementById(i).value='');
+    pUnit.value='pcs';pOpening.value=0;pCost.value=0;pSale.value=0;pReorder.value=0;pSupplier.value='';}
+  document.getElementById('prodOverlay').classList.add('open');
+}
+async function saveProduct(){
+  if(!pName.value.trim()){toast('Product name is required');return;}
+  const id=pId.value||crypto.randomUUID();
+  const code=pSku.value.trim();
+  if(code){const dup=products.find(x=>x.id!==id&&!x.deleted&&(x.sku||'').trim()===code);
+    if(dup){toast('Code "'+code+'" is already used by '+dup.name);return;}}
+  const existing=pId.value?await getOne('products',id):null;
+  const p={...(existing||{}),id,sku:code||null,category:pCategory.value.trim(),name:pName.value.trim(),unit:pUnit.value.trim(),
+    opening_qty:+pOpening.value||0,cost_price:+pCost.value||0,sale_price:+pSale.value||0,reorder_level:+pReorder.value||0,
+    barcode:pBarcode.value.trim()||null,supplier_id:pSupplier.value||null,deleted:false};
+  await localWrite('products',p);
+  await loadLocal();closeModal('prodOverlay');renderProducts();renderDashboard();
+}
+function fillParty(t){
+  const list=(t==='in'?suppliers:customers).filter(c=>!c.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  mPartyLabel.textContent=t==='in'?'Supplier':'Customer';
+  mParty.innerHTML='<option value="">— none —</option>'+list.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+}
+function selectedUnit(){const p=products.find(x=>x.id===mProduct.value);return p&&p.unit?p.unit:'';}
+function refreshQtyUnit(){const u=selectedUnit();const base=mType.value==='adjustment'?'Quantity (+/-)':'Quantity';
+  mQtyLabel.textContent=base+(u?' — in '+u:'');}
+function updatePriceLabels(){
+  const t=mType.value, total=mBasis.value==='total';
+  mPriceLabel.textContent = total
+    ? (t==='out'?'Total sale amount':t==='in'?'Total purchase cost':'Total amount')
+    : (t==='out'?'Sale price (unit)':t==='in'?'Purchase cost (unit)':'Unit cost');
+}
+function onMovTypeChange(){const t=mType.value;
+  const editing=!!mId.value;
+  mTitle.textContent = editing
+    ? (t==='out'?'Edit sale':t==='in'?'Edit purchase':'Edit adjustment')
+    : (t==='out'?'Record sale':t==='in'?'Record purchase':'Stock adjustment');
+  refreshQtyUnit();
+  const adj=t==='adjustment';
+  document.getElementById('mPartyRow').style.display=adj?'none':'grid';
+  document.getElementById('mBasisField').style.display=adj?'none':'';
+  document.getElementById('mPriceField').style.display=adj?'none':'';
+  document.getElementById('mAdjNote').style.display=adj?'':'none';
+  if(!adj)fillParty(t);
+  updatePriceLabels();
+}
+function openMovement(id, presetType){
+  const live=products.filter(p=>!p.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  if(!live.length){toast('Add a product first.');return;}
+  mProduct.innerHTML=live.map(p=>`<option value="${p.id}">${esc(p.name)}${p.sku?' ('+esc(p.sku)+')':''}</option>`).join('');
+  if(id){
+    if(!can.delete()){toast('Only owners and managers can edit movements.');return;}
+    const m=movements.find(x=>x.id===id);if(!m){toast('Movement not found');return;}
+    document.getElementById('mTypeField').style.display='';
+    mBasis.value='unit';
+    mTitle.textContent=m.type==='out'?'Edit sale':m.type==='in'?'Edit purchase':'Edit adjustment';
+    mId.value=m.id;mProduct.value=m.product_id;mType.value=m.type;mDate.value=m.date;
+    mQty.value=m.qty;mPrice.value=m.unit_price;mRef.value=m.reference||'';
+    onMovTypeChange();
+    mPaid.value=(m.paid===false)?'false':'true';
+    if(m.type==='in')mParty.value=m.supplier_id||'';else if(m.type==='out')mParty.value=m.customer_id||'';
+  }else{
+    const ty=presetType||'out';
+    document.getElementById('mTypeField').style.display='none';
+    mBasis.value='total';
+    mTitle.textContent=ty==='out'?'Record sale':ty==='in'?'Record purchase':'Stock adjustment';
+    mId.value='';mType.value=ty;mDate.value=today();mQty.value='';mPrice.value='';mRef.value='';mPaid.value='true';onMovTypeChange();
+  }
+  mProduct.onchange=()=>{const p=products.find(x=>x.id===mProduct.value);if(mType.value==='in'&&p&&p.supplier_id)mParty.value=p.supplier_id;refreshQtyUnit();};
+  document.getElementById('movOverlay').classList.add('open');
+}
+async function saveMovement(){
+  const qtyRaw=+mQty.value;if(!qtyRaw){toast('Enter a quantity');return;}
+  const qtyAbs=Math.abs(qtyRaw);
+  const p=products.find(x=>x.id===mProduct.value);
+  let unit;
+  if(mType.value==='adjustment'){
+    unit=unitCost(p); // auto: weighted-average (or standard) cost, no manual entry
+  }else{
+    const entered=+mPrice.value;
+    unit = mBasis.value==='total' ? (qtyAbs?entered/qtyAbs:0) : entered;
+    if(!unit)unit=mType.value==='out'?(p.sale_price||0):(p.cost_price||0);
+  }
+  const existing=mId.value?await getOne('movements',mId.value):null;
+  const m={...(existing||{}),id:mId.value||crypto.randomUUID(),product_id:mProduct.value,type:mType.value,
+    qty:mType.value==='adjustment'?qtyRaw:qtyAbs,unit_price:unit,date:mDate.value||today(),
+    reference:mRef.value.trim(),paid:mType.value==='adjustment'?true:(mPaid.value==='true'),
+    supplier_id:mType.value==='in'?(mParty.value||null):null,
+    customer_id:mType.value==='out'?(mParty.value||null):null,deleted:false};
+  await localWrite('movements',m);
+  await loadLocal();closeModal('movOverlay');renderMovements();renderDashboard();
+}
+function partyName(m){
+  if(m.type==='in'&&m.supplier_id){const s=suppliers.find(x=>x.id===m.supplier_id);return s?s.name:'';}
+  if(m.type==='out'&&m.customer_id){const c=customers.find(x=>x.id===m.customer_id);return c?c.name:'';}
+  return '';
+}
+function renderMovements(){
+  // product filter dropdown (sorted)
+  const psel=movProduct,pcur=psel.value;
+  const plist=products.filter(p=>!p.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  psel.innerHTML='<option value="">All products</option>'+plist.map(p=>`<option value="${p.id}" ${p.id===pcur?'selected':''}>${esc(p.name)}</option>`).join('');
+  const t=movType.value,f=movFrom.value,to=movTo.value,pid=psel.value;
+  let list=movements.filter(m=>!m.deleted&&(!t||m.type===t)&&(!f||m.date>=f)&&(!to||m.date<=to)&&(!pid||m.product_id===pid)).sort((a,b)=>b.date.localeCompare(a.date)||(b.updated_at||'').localeCompare(a.updated_at||''));
+  // per-product report block
+  let summary='';
+  if(pid){
+    const pr=products.find(x=>x.id===pid)||{};
+    const inR=m=>!m.deleted&&m.product_id===pid&&(!f||m.date>=f)&&(!to||m.date<=to);
+    const purchased=movements.filter(m=>m.type==='in'&&inR(m)).reduce((s,m)=>s+Math.abs(m.qty),0);
+    const sold=movements.filter(m=>m.type==='out'&&inR(m)).reduce((s,m)=>s+Math.abs(m.qty),0);
+    const salesVal=movements.filter(m=>m.type==='out'&&inR(m)).reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0);
+    const cogs=movements.filter(m=>m.type==='out'&&inR(m)).reduce((s,m)=>s+Math.abs(m.qty)*unitCost(pr),0);
+    summary=`<div class="cards" style="margin-bottom:14px">
+      <div class="card"><div class="label">On hand${to?' at '+to:''}</div><div class="value small">${num(qtyOnHand(pid,to||undefined))} ${esc(pr.unit||'')}</div></div>
+      <div class="card"><div class="label">Purchased (period)</div><div class="value small">${num(purchased)}</div></div>
+      <div class="card"><div class="label">Sold (period)</div><div class="value small">${num(sold)}</div></div>
+      <div class="card"><div class="label">Sales value</div><div class="value small">${fmt(salesVal)}</div></div>
+      <div class="card"><div class="label">Gross profit</div><div class="value small ${salesVal-cogs>=0?'pos':'neg'}">${fmt(salesVal-cogs)}</div></div></div>`;
+  }
+  const table=list.length?`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Party</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Value</th><th>Payment</th><th>Ref</th>${can.delete()?'<th></th>':''}</tr></thead><tbody>
+  ${list.map(m=>{const p=products.find(x=>x.id===m.product_id)||{name:'(deleted)'};const cls=m.type==='in'?'in':m.type==='out'?'out':'adj';
+    const credit=m.type!=='adjustment'&&m.paid===false;
+    return `<tr><td>${m.date}</td><td>${esc(p.name)}</td><td><span class="pill ${cls}">${m.type}</span></td>
+      <td class="muted">${esc(partyName(m))}</td>
+      <td class="num">${num(m.qty)}</td><td class="num">${num(m.unit_price)}</td><td class="num">${fmt(Math.abs(m.qty)*m.unit_price)}</td>
+      <td>${m.type==='adjustment'?'':(credit?`<span class="pill out">credit</span>${can.delete()?` <a style="cursor:pointer;color:var(--green);font-weight:600;font-size:12px" onclick="setPaid('${m.id}')">mark paid</a>`:''}`:'<span class="pill in">paid</span>')}</td>
+      <td class="muted">${esc(m.reference||'')}</td>
+      ${can.delete()?`<td class="num"><button class="btn ghost small" onclick="openMovement('${m.id}')">Edit</button> <button class="btn danger small" onclick="delMovement('${m.id}')">✕</button></td>`:''}</tr>`;}).join('')}</tbody></table></div>`
+    :'<div class="table-wrap"><div class="empty">No movements for this filter.</div></div>';
+  movTable.innerHTML=summary+table;
+}
+async function delMovement(id){
+  if(!can.delete()){toast('Only owners and managers can delete.');return;}
+  if(!confirm('Delete this movement?'))return;
+  const m=await getOne('movements',id);m.deleted=true;await localWrite('movements',m);
+  await loadLocal();renderMovements();renderDashboard();
+}
+async function setPaid(id){
+  if(!can.delete()){toast('Only owners and managers can change payment status.');return;}
+  const m=await getOne('movements',id);if(!m)return;m.paid=true;await localWrite('movements',m);
+  await loadLocal();renderMovements();renderDashboard();toast('Marked as paid');
+}
+
+/* ---------- Barcode scanning ---------- */
+let _scanner=null,_scanCb=null,_scanRunning=false;
+function scannerFormats(){
+  if(typeof Html5QrcodeSupportedFormats==='undefined')return undefined;
+  const F=Html5QrcodeSupportedFormats;
+  return [F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF,F.QR_CODE];
+}
+async function openScanner(cb){
+  if(typeof Html5Qrcode==='undefined'){toast('Scanner not loaded yet — connect once, then retry.');return;}
+  _scanCb=cb;
+  document.getElementById('scanOverlay').classList.add('open');
+  if(!_scanner)_scanner=new Html5Qrcode('reader',{formatsToSupport:scannerFormats(),
+    experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
+  try{
+    await _scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:280,height:170}},onScan,()=>{});
+    _scanRunning=true;
+  }catch(e){toast('Cannot open camera. Check permissions.');closeScanner();}
+}
+function onScan(text){
+  if(!_scanRunning)return;
+  const cb=_scanCb;
+  closeScanner();
+  if(cb)cb(String(text).trim());
+}
+async function closeScanner(){
+  document.getElementById('scanOverlay').classList.remove('open');
+  if(_scanner&&_scanRunning){try{await _scanner.stop();}catch(e){}_scanRunning=false;}
+  _scanCb=null;
+}
+function scanForProduct(){
+  openScanner(code=>{pBarcode.value=code;toast('Barcode captured');});
+}
+function scanToSell(){
+  openScanner(code=>{
+    const p=products.find(x=>!x.deleted&&(x.barcode||'').trim()===code);
+    if(!p){toast('No product matches barcode '+code);return;}
+    openMovement();
+    mProduct.value=p.id;mType.value='out';onMovTypeChange();
+    mBasis.value='unit';updatePriceLabels();mQty.value=1;mPrice.value=p.sale_price||0;refreshQtyUnit();
+    toast('Loaded: '+p.name);
+  });
+}
+
+/* ---------- Contacts (suppliers & customers) ---------- */
+// outstanding balance: unpaid sales = receivable (customer); unpaid purchases = payable (supplier)
+function contactBalance(kind,id){
+  const type=kind==='customers'?'out':'in';
+  const key=kind==='customers'?'customer_id':'supplier_id';
+  return movements.filter(m=>!m.deleted&&m.type===type&&m[key]===id&&m.paid===false)
+    .reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0);
+}
+function contactTotal(kind,id){
+  const type=kind==='customers'?'out':'in';
+  const key=kind==='customers'?'customer_id':'supplier_id';
+  return movements.filter(m=>!m.deleted&&m.type===type&&m[key]===id)
+    .reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0);
+}
+function renderContacts(){
+  const kind=contactKind.value; // 'customers' | 'suppliers'
+  const data=(kind==='customers'?customers:suppliers).filter(c=>!c.deleted);
+  const q=(contactSearch.value||'').toLowerCase();
+  const list=data.filter(c=>(c.name||'').toLowerCase().includes(q)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const balCol=kind==='customers'?'Receivable':'Payable';
+  contactTable.innerHTML=list.length?`<table><thead><tr><th>Name</th><th>Phone</th><th class="num">Total ${kind==='customers'?'sales':'purchases'}</th><th class="num">${balCol} (unpaid)</th>${can.editContacts()?'<th></th>':''}</tr></thead><tbody>
+  ${list.map(c=>{const bal=contactBalance(kind,c.id);return `<tr>
+    <td><strong>${esc(c.name)}</strong>${c.email?`<div class="muted" style="font-size:12px">${esc(c.email)}</div>`:''}</td>
+    <td class="muted">${esc(c.phone||'')}</td>
+    <td class="num">${fmt(contactTotal(kind,c.id))}</td>
+    <td class="num ${bal>0?'neg':''}">${fmt(bal)}</td>
+    ${can.editContacts()?`<td class="num"><button class="btn ghost small" onclick="openContact('${kind}','${c.id}')">Edit</button></td>`:''}</tr>`;}).join('')}</tbody>
+    <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total outstanding ${balCol.toLowerCase()}</td><td></td><td></td>
+      <td class="num neg">${fmt(list.reduce((s,c)=>s+contactBalance(kind,c.id),0))}</td>${can.editContacts()?'<td></td>':''}</tr></tfoot></table>`
+    :`<div class="empty">No ${kind} yet.</div>`;
+}
+function openContact(kind,id){
+  if(!can.editContacts()){toast('Only owners and managers can manage contacts.');return;}
+  kind=kind||contactKind.value;
+  cKind.value=kind;
+  const singular=kind==='customers'?'customer':'supplier';
+  if(id){const c=(kind==='customers'?customers:suppliers).find(x=>x.id===id);
+    contactTitle.textContent='Edit '+singular;cId.value=c.id;cName.value=c.name||'';cPhone.value=c.phone||'';cEmail.value=c.email||'';cNote.value=c.note||'';
+  }else{contactTitle.textContent='Add '+singular;cId.value='';cName.value='';cPhone.value='';cEmail.value='';cNote.value='';}
+  document.getElementById('contactOverlay').classList.add('open');
+}
+async function saveContact(){
+  if(!cName.value.trim()){toast('Name is required');return;}
+  const kind=cKind.value, table=kind; // store name === table name
+  const id=cId.value||crypto.randomUUID();
+  const existing=cId.value?await getOne(table,id):null;
+  const c={...(existing||{}),id,name:cName.value.trim(),phone:cPhone.value.trim(),email:cEmail.value.trim(),note:cNote.value.trim(),deleted:false};
+  await localWrite(table,c);
+  await loadLocal();
+  closeModal('contactOverlay');renderContacts();
+}
+
+/* ---------- Expenses ---------- */
+function renderExpenses(){
+  const sel=expCat,cur=sel.value;
+  sel.innerHTML='<option value="">All categories</option>'+EXPENSE_CATEGORIES.map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
+  const cat=sel.value,f=expFrom.value,to=expTo.value;
+  const list=expenses.filter(e=>!e.deleted&&(!cat||e.category===cat)&&(!f||e.date>=f)&&(!to||e.date<=to))
+    .sort((a,b)=>b.date.localeCompare(a.date)||(b.updated_at||'').localeCompare(a.updated_at||''));
+  const total=list.reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const vendorName=e=>{if(!e.supplier_id)return'';const s=suppliers.find(x=>x.id===e.supplier_id);return s?s.name:'';};
+  const table=list.length?`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Vendor</th><th class="num">Amount</th><th>Payment</th>${can.editExpenses()?'<th></th>':''}</tr></thead><tbody>
+  ${list.map(e=>{const credit=e.paid===false;return `<tr><td>${e.date}</td><td>${esc(e.category||'')}</td>
+    <td>${esc(e.description||'')}</td><td class="muted">${esc(vendorName(e))}</td>
+    <td class="num">${fmt(e.amount)}</td>
+    <td>${credit?`<span class="pill out">credit</span>${can.editExpenses()?` <a style="cursor:pointer;color:var(--green);font-weight:600;font-size:12px" onclick="payExpense('${e.id}')">mark paid</a>`:''}`:'<span class="pill in">paid</span>'}</td>
+    ${can.editExpenses()?`<td class="num"><button class="btn ghost small" onclick="openExpense('${e.id}')">Edit</button> <button class="btn danger small" onclick="delExpense('${e.id}')">✕</button></td>`:''}</tr>`;}).join('')}</tbody>
+    <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td></td><td></td><td></td><td class="num">${fmt(total)}</td><td></td>${can.editExpenses()?'<td></td>':''}</tr></tfoot></table></div>`
+    :'<div class="table-wrap"><div class="empty">No expenses for this filter.</div></div>';
+  expTable.innerHTML=table;
+}
+function openExpense(id){
+  if(!can.editExpenses()){toast('Only owners and managers can record expenses.');return;}
+  eCategory.innerHTML=EXPENSE_CATEGORIES.map(c=>`<option>${esc(c)}</option>`).join('');
+  eVendor.innerHTML='<option value="">— none —</option>'+suppliers.filter(s=>!s.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  if(id){const e=expenses.find(x=>x.id===id);if(!e){toast('Expense not found');return;}
+    expenseTitle.textContent='Edit expense';eId.value=e.id;eCategory.value=e.category||'Other / miscellaneous';
+    eDesc.value=e.description||'';eAmount.value=e.amount||'';eDate.value=e.date;ePaid.value=(e.paid===false)?'false':'true';
+    eVendor.value=e.supplier_id||'';eRef.value=e.reference||'';
+  }else{expenseTitle.textContent='Add expense';eId.value='';eCategory.value='Rent & premises';
+    eDesc.value='';eAmount.value='';eDate.value=today();ePaid.value='true';eVendor.value='';eRef.value='';}
+  document.getElementById('expenseOverlay').classList.add('open');
+}
+async function saveExpense(){
+  const amt=+eAmount.value;if(!amt){toast('Enter an amount');return;}
+  const existing=eId.value?await getOne('expenses',eId.value):null;
+  const e={...(existing||{}),id:eId.value||crypto.randomUUID(),category:eCategory.value,description:eDesc.value.trim(),
+    amount:amt,date:eDate.value||today(),paid:ePaid.value==='true',supplier_id:eVendor.value||null,
+    reference:eRef.value.trim(),deleted:false};
+  await localWrite('expenses',e);
+  await loadLocal();closeModal('expenseOverlay');renderExpenses();renderDashboard();
+}
+async function delExpense(id){
+  if(!can.editExpenses()){toast('Only owners and managers can delete.');return;}
+  if(!confirm('Delete this expense?'))return;
+  const e=await getOne('expenses',id);if(!e)return;e.deleted=true;await localWrite('expenses',e);
+  await loadLocal();renderExpenses();renderDashboard();
+}
+async function payExpense(id){
+  if(!can.editExpenses()){toast('Only owners and managers can change payment status.');return;}
+  const e=await getOne('expenses',id);if(!e)return;e.paid=true;await localWrite('expenses',e);
+  await loadLocal();renderExpenses();renderDashboard();toast('Marked as paid');
+}
+
+/* ============================================================
+   FINANCING — owner's equity & bank loans (standalone)
+   ============================================================ */
+// ----- Equity -----
+function equityTotals(){
+  const live=equity.filter(e=>!e.deleted);
+  const contrib=live.filter(e=>e.type==='contribution').reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const draw=live.filter(e=>e.type==='drawing').reduce((s,e)=>s+(Number(e.amount)||0),0);
+  return {contrib,draw,net:contrib-draw};
+}
+// retained earnings = all-time net profit (gross profit on sales − all expenses incl. loan interest)
+function retainedEarnings(){
+  const sales=movements.filter(m=>!m.deleted&&m.type==='out');
+  const rev=sales.reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0);
+  const cogs=sales.reduce((s,m)=>{const p=products.find(x=>x.id===m.product_id);return s+Math.abs(m.qty)*(p?unitCost(p):0);},0);
+  const exp=expenses.filter(e=>!e.deleted).reduce((s,e)=>s+(Number(e.amount)||0),0);
+  return rev-cogs-exp;
+}
+// ----- Loans -----
+function loanRepaidPrincipal(loanId){return loanPayments.filter(p=>!p.deleted&&p.loan_id===loanId).reduce((s,p)=>s+(Number(p.principal)||0),0);}
+function loanInterestPaid(loanId){return loanPayments.filter(p=>!p.deleted&&p.loan_id===loanId).reduce((s,p)=>s+(Number(p.interest)||0),0);}
+function loanOutstanding(loan){return (Number(loan.principal)||0)-loanRepaidPrincipal(loan.id);}
+function periodsPerYear(freq){return freq==='weekly'?52:freq==='quarterly'?4:12;}
+function stepDate(dstr,freq,k){const [y,m,d]=dstr.split('-').map(Number);const base=new Date(y,m-1,d);
+  if(freq==='weekly')base.setDate(base.getDate()+7*k);
+  else if(freq==='quarterly')base.setMonth(base.getMonth()+3*k);
+  else base.setMonth(base.getMonth()+k);
+  return base.getFullYear()+'-'+String(base.getMonth()+1).padStart(2,'0')+'-'+String(base.getDate()).padStart(2,'0');}
+function amortSchedule(loan){
+  const P=Number(loan.principal)||0, n=Math.max(1,parseInt(loan.installments)||1);
+  const i=(Number(loan.annual_rate)||0)/100/periodsPerYear(loan.frequency);
+  const A = i>0 ? P*i/(1-Math.pow(1+i,-n)) : P/n;
+  let bal=P;const rows=[];
+  for(let k=1;k<=n;k++){
+    const interest=i>0?bal*i:0;
+    let principal=A-interest;
+    if(k===n){principal=bal;} // clear rounding on final
+    bal=Math.max(0,bal-principal);
+    rows.push({k,date:stepDate(loan.start_date,loan.frequency,k),installment:principal+interest,interest,principal,balance:bal});
+  }
+  return {rows,installment:A};
+}
+function renderFinancing(){
+  if(!can.seeFinancing())return;
+  // --- equity ---
+  const et=equityTotals(), re=retainedEarnings();
+  document.getElementById('equityCards').innerHTML=`
+    <div class="card"><div class="label">Capital contributed</div><div class="value small">${fmt(et.contrib)}</div></div>
+    <div class="card"><div class="label">Drawings</div><div class="value small neg">${fmt(et.draw)}</div></div>
+    <div class="card"><div class="label">Retained earnings</div><div class="value small ${re>=0?'pos':'neg'}">${fmt(re)}</div><div class="sub">net profit to date</div></div>
+    <div class="card"><div class="label">Owner's equity</div><div class="value ${et.net+re>=0?'pos':'neg'}">${fmt(et.net+re)}</div></div>`;
+  const elist=equity.filter(e=>!e.deleted).sort((a,b)=>b.date.localeCompare(a.date)||(b.updated_at||'').localeCompare(a.updated_at||''));
+  document.getElementById('equityTable').innerHTML=elist.length?`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Note</th><th class="num">Amount</th>${can.editFinancing()?'<th></th>':''}</tr></thead><tbody>
+    ${elist.map(e=>`<tr><td>${e.date}</td><td><span class="pill ${e.type==='contribution'?'in':'out'}">${e.type==='contribution'?'capital':'drawing'}</span></td>
+      <td class="muted">${esc(e.note||'')}</td><td class="num">${fmt(e.amount)}</td>
+      ${can.editFinancing()?`<td class="num"><button class="btn ghost small" onclick="openEquity('${e.id}')">Edit</button> <button class="btn danger small" onclick="delEquity('${e.id}')">✕</button></td>`:''}</tr>`).join('')}</tbody></table></div>`
+    :'<div class="table-wrap"><div class="empty">No capital or drawings recorded.</div></div>';
+  // --- loans ---
+  const live=loans.filter(l=>!l.deleted);
+  const totalOut=live.reduce((s,l)=>s+loanOutstanding(l),0);
+  const totalBorrowed=live.reduce((s,l)=>s+(Number(l.principal)||0),0);
+  const totalInt=live.reduce((s,l)=>s+loanInterestPaid(l.id),0);
+  document.getElementById('loanCards').innerHTML=`
+    <div class="card"><div class="label">Total borrowed</div><div class="value small">${fmt(totalBorrowed)}</div><div class="sub">${live.length} loan${live.length===1?'':'s'}</div></div>
+    <div class="card"><div class="label">Outstanding balance</div><div class="value ${totalOut>0?'warn':'pos'}">${fmt(totalOut)}</div></div>
+    <div class="card"><div class="label">Interest paid to date</div><div class="value small">${fmt(totalInt)}</div></div>`;
+  const lsorted=live.sort((a,b)=>b.start_date.localeCompare(a.start_date));
+  document.getElementById('loanList').innerHTML=lsorted.length?lsorted.map(l=>{
+    const out=loanOutstanding(l), pays=loanPayments.filter(p=>!p.deleted&&p.loan_id===l.id).sort((a,b)=>b.date.localeCompare(a.date));
+    return `<div class="table-wrap" style="margin-bottom:14px"><div style="padding:13px 14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
+      <div><strong>${esc(l.lender)}</strong><div class="muted" style="font-size:12.5px">${fmt(l.principal)} @ ${num(l.annual_rate)}% · ${l.installments} ${l.frequency} · from ${l.start_date}${l.note?' · '+esc(l.note):''}</div>
+        <div style="font-size:13px;margin-top:4px">Outstanding: <strong class="${out>0?'warn':'pos'}">${fmt(out)}</strong> · interest paid ${fmt(loanInterestPaid(l.id))}</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn ghost small" onclick="showSchedule('${l.id}')">Schedule</button>
+        ${can.editFinancing()?`<button class="btn accent small" onclick="openRepayment('${l.id}')">Repay</button>`:''}
+        ${can.editFinancing()?`<button class="btn ghost small" onclick="openLoan('${l.id}')">Edit</button>`:''}
+        ${can.editFinancing()?`<button class="btn danger small" onclick="delLoan('${l.id}')">✕</button>`:''}
+      </div></div>
+      ${pays.length?`<table><thead><tr><th>Date</th><th class="num">Principal</th><th class="num">Interest</th><th class="num">Total</th>${can.editFinancing()?'<th></th>':''}</tr></thead><tbody>
+        ${pays.map(p=>`<tr><td>${p.date}</td><td class="num">${fmt(p.principal)}</td><td class="num">${fmt(p.interest)}</td><td class="num">${fmt((Number(p.principal)||0)+(Number(p.interest)||0))}</td>
+        ${can.editFinancing()?`<td class="num"><button class="btn ghost small" onclick="openRepayment('${l.id}','${p.id}')">Edit</button> <button class="btn danger small" onclick="delRepayment('${p.id}')">✕</button></td>`:''}</tr>`).join('')}</tbody></table>`
+        :'<div class="empty" style="padding:16px">No repayments yet.</div>'}
+    </div>`;}).join('')
+    :'<div class="table-wrap"><div class="empty">No loans recorded.</div></div>';
+}
+function openEquity(id){
+  if(!can.editFinancing()){toast('Only owners and managers can record equity.');return;}
+  if(id){const e=equity.find(x=>x.id===id);if(!e)return;equityTitle.textContent='Edit entry';qId.value=e.id;qType.value=e.type;qDate.value=e.date;qAmount.value=e.amount;qNote.value=e.note||'';}
+  else{equityTitle.textContent='Capital / drawing';qId.value='';qType.value='contribution';qDate.value=today();qAmount.value='';qNote.value='';}
+  document.getElementById('equityOverlay').classList.add('open');
+}
+async function saveEquity(){
+  const amt=+qAmount.value;if(!amt){toast('Enter an amount');return;}
+  const existing=qId.value?await getOne('equity',qId.value):null;
+  const e={...(existing||{}),id:qId.value||crypto.randomUUID(),type:qType.value,amount:amt,date:qDate.value||today(),note:qNote.value.trim(),deleted:false};
+  await localWrite('equity',e);await loadLocal();closeModal('equityOverlay');renderFinancing();renderDashboard();
+}
+async function delEquity(id){
+  if(!can.editFinancing())return;if(!confirm('Delete this entry?'))return;
+  const e=await getOne('equity',id);if(!e)return;e.deleted=true;await localWrite('equity',e);
+  await loadLocal();renderFinancing();renderDashboard();
+}
+function openLoan(id){
+  if(!can.editFinancing()){toast('Only owners and managers can manage loans.');return;}
+  if(id){const l=loans.find(x=>x.id===id);if(!l)return;loanTitle.textContent='Edit loan';lId.value=l.id;lLender.value=l.lender||'';lPrincipal.value=l.principal;lRate.value=l.annual_rate;lStart.value=l.start_date;lInstallments.value=l.installments;lFreq.value=l.frequency;lNote.value=l.note||'';}
+  else{loanTitle.textContent='Add loan';lId.value='';lLender.value='';lPrincipal.value='';lRate.value='';lStart.value=today();lInstallments.value=12;lFreq.value='monthly';lNote.value='';}
+  document.getElementById('loanOverlay').classList.add('open');
+}
+async function saveLoan(){
+  if(!lLender.value.trim()){toast('Enter the lender');return;}
+  if(!(+lPrincipal.value)){toast('Enter the principal');return;}
+  const existing=lId.value?await getOne('loans',lId.value):null;
+  const l={...(existing||{}),id:lId.value||crypto.randomUUID(),lender:lLender.value.trim(),principal:+lPrincipal.value||0,
+    annual_rate:+lRate.value||0,start_date:lStart.value||today(),installments:parseInt(lInstallments.value)||1,
+    frequency:lFreq.value,note:lNote.value.trim(),deleted:false};
+  await localWrite('loans',l);await loadLocal();closeModal('loanOverlay');renderFinancing();renderDashboard();
+}
+async function delLoan(id){
+  if(!can.editFinancing())return;
+  const l=loans.find(x=>x.id===id);const n=loanPayments.filter(p=>!p.deleted&&p.loan_id===id).length;
+  if(!confirm(`Delete this loan${n?' and its '+n+' repayment(s)':''}? Linked interest expenses will also be removed.`))return;
+  for(const p of loanPayments.filter(p=>!p.deleted&&p.loan_id===id)){await removeLinkedExpense(p);p.deleted=true;await localWrite('loan_payments',p);}
+  l.deleted=true;await localWrite('loans',l);
+  await loadLocal();renderFinancing();renderExpenses();renderDashboard();
+}
+function showSchedule(loanId){
+  const l=loans.find(x=>x.id===loanId);if(!l)return;
+  const {rows,installment}=amortSchedule(l);
+  scheduleTitle.textContent='Schedule — '+l.lender;
+  document.getElementById('scheduleBody').innerHTML=`<div class="section-sub">Level installment ≈ <strong>${fmt(installment)}</strong> per ${l.frequency.replace('ly','')} · ${l.installments} payments</div>
+    <div class="table-wrap"><table><thead><tr><th>#</th><th>Date</th><th class="num">Installment</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Balance</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${r.k}</td><td>${r.date}</td><td class="num">${fmt(r.installment)}</td><td class="num">${fmt(r.interest)}</td><td class="num">${fmt(r.principal)}</td><td class="num">${fmt(r.balance)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="note">This is a guide. Record actual repayments with “Repay” — you can match the schedule or enter different amounts.</div>`;
+  document.getElementById('scheduleOverlay').classList.add('open');
+}
+function rpTotal(){rpTotalFld.value=((+rpPrincipal.value||0)+(+rpInterest.value||0)).toFixed(2);}
+function openRepayment(loanId,payId){
+  if(!can.editFinancing()){toast('Only owners and managers can record repayments.');return;}
+  const l=loans.find(x=>x.id===loanId);if(!l)return;
+  rpLoan.value=loanId;rpLoanLabel.textContent=l.lender+' — outstanding '+fmt(loanOutstanding(l));
+  if(payId){const p=loanPayments.find(x=>x.id===payId);rpId.value=p.id;rpPrincipal.value=p.principal;rpInterest.value=p.interest;rpDate.value=p.date;rpNote.value=p.note||'';}
+  else{
+    rpId.value='';
+    // prefill from the next scheduled installment
+    const {rows}=amortSchedule(l);const done=loanPayments.filter(p=>!p.deleted&&p.loan_id===loanId).length;
+    const next=rows[Math.min(done,rows.length-1)];
+    rpPrincipal.value=next?round2(next.principal):'';rpInterest.value=next?round2(next.interest):'';
+    rpDate.value=next?next.date:today();rpNote.value='';
+  }
+  rpTotal();
+  document.getElementById('repayOverlay').classList.add('open');
+}
+async function saveRepayment(){
+  const principal=+rpPrincipal.value||0, interest=+rpInterest.value||0;
+  if(!principal&&!interest){toast('Enter principal and/or interest');return;}
+  const loan=loans.find(x=>x.id===rpLoan.value);
+  const existing=rpId.value?await getOne('loan_payments',rpId.value):null;
+  const p={...(existing||{}),id:rpId.value||crypto.randomUUID(),loan_id:rpLoan.value,date:rpDate.value||today(),
+    principal,interest,note:rpNote.value.trim(),deleted:false,expense_id:existing?existing.expense_id:null};
+  // auto-post interest to a linked 'Loan interest' expense
+  if(interest>0){
+    const exId=p.expense_id||crypto.randomUUID();
+    const ex={id:exId,org_id:orgId,category:LOAN_INTEREST_CAT,description:'Loan interest — '+(loan?loan.lender:''),
+      amount:interest,date:p.date,paid:true,supplier_id:null,reference:'',deleted:false};
+    await localWrite('expenses',ex);p.expense_id=exId;
+  }else if(p.expense_id){ // interest removed → delete the linked expense
+    await removeLinkedExpense(p);p.expense_id=null;
+  }
+  await localWrite('loan_payments',p);
+  await loadLocal();closeModal('repayOverlay');renderFinancing();renderExpenses();renderDashboard();
+}
+async function removeLinkedExpense(p){
+  if(!p.expense_id)return;const ex=await getOne('expenses',p.expense_id);
+  if(ex&&!ex.deleted){ex.deleted=true;await localWrite('expenses',ex);}
+}
+async function delRepayment(id){
+  if(!can.editFinancing())return;if(!confirm('Delete this repayment? Its linked interest expense is also removed.'))return;
+  const p=await getOne('loan_payments',id);if(!p)return;await removeLinkedExpense(p);p.deleted=true;await localWrite('loan_payments',p);
+  await loadLocal();renderFinancing();renderExpenses();renderDashboard();
+}
+
+/* ============================================================
+   REPORTS
+   ============================================================ */
+function csvEsc(s){return '"'+String(s==null?'':s).replace(/"/g,'""')+'"';}
+function reportTitle(name,sub){return `<div style="text-align:center;margin:8px 0 4px"><div class="serif" style="font-size:22px">${esc(org.name)}</div><div class="muted">${esc(name)} · ${esc(sub)}</div></div>`;}
+function daysBetween(d,upto){return Math.max(0,Math.floor((new Date(upto)-new Date(d))/86400000));}
+function monthList(f,t){const out=[];let [y,m]=f.slice(0,7).split('-').map(Number);const [ey,em]=t.slice(0,7).split('-').map(Number);
+  let guard=0;
+  while((y<ey||(y===ey&&m<=em))&&guard++<1200){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++;}}return out;}
+
+function applyPeriod(p){
+  const now=new Date();
+  if(p==='today'){repFrom.value=ymd(now);repTo.value=ymd(now);}
+  else if(p==='week'){const s=new Date(now);s.setDate(now.getDate()-((now.getDay()+6)%7));repFrom.value=ymd(s);repTo.value=ymd(now);}
+  else if(p==='month'){repFrom.value=ymd(new Date(now.getFullYear(),now.getMonth(),1));repTo.value=ymd(now);}
+}
+function onPeriodChange(){const p=repPeriod.value;if(p==='custom')return;applyPeriod(p);runReport();}
+function runReport(){
+  const type=document.getElementById('repType').value;
+  const f=repFrom.value||'1970-01-01',t=repTo.value||today();
+  if(type==='pnl')renderPnL(f,t);
+  else if(type==='cash')renderCashFlow(f,t);
+  else if(type==='expenses')renderExpensesReport(f,t);
+  else if(type==='valuation')renderValuation(t);
+  else if(type==='aging')renderAging(t);
+}
+function prevDay(d){const x=new Date(d);x.setDate(x.getDate()-1);return x.toISOString().slice(0,10);}
+
+/* ---------- Profit & Loss ---------- */
+function renderPnL(f,t){
+  const inP=m=>!m.deleted&&m.date>=f&&m.date<=t;
+  const sales=movements.filter(m=>m.type==='out'&&inP(m)),purch=movements.filter(m=>m.type==='in'&&inP(m));
+  const revenue=sales.reduce((s,m)=>s+m.qty*m.unit_price,0);
+  const cogs=sales.reduce((s,m)=>{const p=products.find(x=>x.id===m.product_id);return s+m.qty*(p?unitCost(p):0);},0);
+  const purchases=purch.reduce((s,m)=>s+m.qty*m.unit_price,0);
+  const gross=revenue-cogs,margin=revenue>0?gross/revenue*100:0;
+  const exp=expenses.filter(e=>!e.deleted&&e.date>=f&&e.date<=t);
+  const expByCat=EXPENSE_CATEGORIES.map(c=>({cat:c,amt:exp.filter(e=>e.category===c).reduce((s,e)=>s+(Number(e.amount)||0),0)})).filter(r=>r.amt>0);
+  const totalExp=exp.reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const net=gross-totalExp,netMargin=revenue>0?net/revenue*100:0;
+  const openVal=inventoryValue(prevDay(f)),closeVal=inventoryValue(t);
+  const rows=products.map(p=>{const sQ=sales.filter(m=>m.product_id===p.id).reduce((s,m)=>s+m.qty,0);
+    const sV=sales.filter(m=>m.product_id===p.id).reduce((s,m)=>s+m.qty*m.unit_price,0);
+    const pQ=purch.filter(m=>m.product_id===p.id).reduce((s,m)=>s+m.qty,0);
+    const c=sales.filter(m=>m.product_id===p.id).reduce((s,m)=>s+m.qty*unitCost(p),0);
+    return {name:p.name,sku:p.sku,sQ,sV,pQ,profit:sV-c,close:qtyOnHand(p.id,t)};}).filter(r=>r.sQ||r.pQ||r.close);
+  reportBody.innerHTML=reportTitle('Profit & Loss',`${f} to ${t}`)+`
+    <div class="cards" style="margin-top:18px">
+      <div class="card"><div class="label">Sales revenue</div><div class="value">${fmt(revenue)}</div><div class="sub">${sales.length} sales</div></div>
+      <div class="card"><div class="label">COGS</div><div class="value small">${fmt(cogs)}</div></div>
+      <div class="card"><div class="label">Gross profit</div><div class="value ${gross>=0?'pos':'neg'}">${fmt(gross)}</div><div class="sub">${margin.toFixed(1)}% margin</div></div>
+      <div class="card"><div class="label">Operating expenses</div><div class="value small">${fmt(totalExp)}</div></div>
+      <div class="card"><div class="label">Net profit</div><div class="value ${net>=0?'pos':'neg'}">${fmt(net)}</div><div class="sub">${netMargin.toFixed(1)}% net margin</div></div>
+      <div class="card"><div class="label">Purchases</div><div class="value small">${fmt(purchases)}</div><div class="sub">${purch.length} receipts</div></div>
+      <div class="card"><div class="label">Opening inventory</div><div class="value small">${fmt(openVal)}</div><div class="sub">at ${f}</div></div>
+      <div class="card"><div class="label">Closing inventory</div><div class="value small">${fmt(closeVal)}</div><div class="sub">at ${t}</div></div>
+    </div>
+    ${expByCat.length?`<div class="report-head"><h3 class="serif">Operating expenses</h3></div>
+    <div class="table-wrap"><table><thead><tr><th>Category</th><th class="num">Amount</th></tr></thead>
+      <tbody>${expByCat.map(r=>`<tr><td>${esc(r.cat)}</td><td class="num">${fmt(r.amt)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total expenses</td><td class="num">${fmt(totalExp)}</td></tr></tfoot></table></div>`:''}
+    <div class="report-head"><h3 class="serif">Product breakdown</h3></div>
+    <div class="table-wrap">${rows.length?`<table><thead><tr><th>Product</th><th class="num">Sold</th><th class="num">Revenue</th><th class="num">Gross profit</th><th class="num">Purchased</th><th class="num">Closing qty</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td>${esc(r.name)}<div class="muted" style="font-size:12px">${esc(r.sku||'')}</div></td>
+        <td class="num">${num(r.sQ)}</td><td class="num">${fmt(r.sV)}</td><td class="num ${r.profit>=0?'pos':'neg'}">${fmt(r.profit)}</td>
+        <td class="num">${num(r.pQ)}</td><td class="num">${num(r.close)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td></td><td class="num">${fmt(revenue)}</td><td class="num ${gross>=0?'pos':'neg'}">${fmt(gross)}</td><td></td><td></td></tr></tfoot></table>`
+      :'<div class="empty">No activity in this period.</div>'}</div>
+    <div class="note">Costing: <strong>${org.costing==='average'?'Weighted average':'Standard cost'}</strong>.</div>`;
+  let csv=`${org.name} - Profit & Loss,${f} to ${t}\n\nMetric,Amount (${org.currency})\n`;
+  csv+=`Sales revenue,${revenue}\nCOGS,${cogs}\nGross profit,${gross}\nGross margin %,${margin.toFixed(1)}\nOperating expenses,${totalExp}\nNet profit,${net}\nNet margin %,${netMargin.toFixed(1)}\nPurchases,${purchases}\nOpening inventory,${openVal}\nClosing inventory,${closeVal}\n\n`;
+  if(expByCat.length){csv+=`Expense category,Amount\n`;expByCat.forEach(r=>csv+=`${csvEsc(r.cat)},${r.amt}\n`);csv+=`\n`;}
+  csv+=`Product,Code,Sold qty,Revenue,Gross profit,Purchased qty,Closing qty\n`;
+  rows.forEach(x=>csv+=`${csvEsc(x.name)},${csvEsc(x.sku)},${x.sQ},${x.sV},${x.profit},${x.pQ},${x.close}\n`);
+  setReport(`pnl_${f}_${t}`,csv);
+}
+
+/* ---------- Cash flow ---------- */
+function renderCashFlow(f,t){
+  const inP=m=>!m.deleted&&m.date>=f&&m.date<=t;
+  const val=m=>Math.abs(m.qty)*m.unit_price;
+  const sales=movements.filter(m=>m.type==='out'&&inP(m)),purch=movements.filter(m=>m.type==='in'&&inP(m));
+  const exp=expenses.filter(e=>!e.deleted&&e.date>=f&&e.date<=t);
+  const eval_=e=>Number(e.amount)||0;
+  const inflow=sales.filter(m=>m.paid!==false).reduce((s,m)=>s+val(m),0);
+  const outPurch=purch.filter(m=>m.paid!==false).reduce((s,m)=>s+val(m),0);
+  const outExp=exp.filter(e=>e.paid!==false).reduce((s,e)=>s+eval_(e),0);
+  const outflow=outPurch+outExp;
+  const creditSales=sales.filter(m=>m.paid===false).reduce((s,m)=>s+val(m),0);
+  const creditPurch=purch.filter(m=>m.paid===false).reduce((s,m)=>s+val(m),0);
+  const creditExp=exp.filter(e=>e.paid===false).reduce((s,e)=>s+eval_(e),0);
+  const opNet=inflow-outflow;
+  // --- financing cash flows ---
+  const inPd=d=>d>=f&&d<=t;
+  const capIn=equity.filter(e=>!e.deleted&&e.type==='contribution'&&inPd(e.date)).reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const drawOut=equity.filter(e=>!e.deleted&&e.type==='drawing'&&inPd(e.date)).reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const loanIn=loans.filter(l=>!l.deleted&&inPd(l.start_date)).reduce((s,l)=>s+(Number(l.principal)||0),0);
+  const principalOut=loanPayments.filter(p=>!p.deleted&&inPd(p.date)).reduce((s,p)=>s+(Number(p.principal)||0),0); // interest excluded (sits in operating)
+  const finIn=capIn+loanIn, finOut=drawOut+principalOut, finNet=finIn-finOut;
+  const totalNet=opNet+finNet;
+  const months=monthList(f,t).map(mo=>{
+    const ci=sales.filter(m=>m.paid!==false&&m.date.slice(0,7)===mo).reduce((s,m)=>s+val(m),0)
+      +equity.filter(e=>!e.deleted&&e.type==='contribution'&&inPd(e.date)&&e.date.slice(0,7)===mo).reduce((s,e)=>s+(Number(e.amount)||0),0)
+      +loans.filter(l=>!l.deleted&&inPd(l.start_date)&&l.start_date.slice(0,7)===mo).reduce((s,l)=>s+(Number(l.principal)||0),0);
+    const co=purch.filter(m=>m.paid!==false&&m.date.slice(0,7)===mo).reduce((s,m)=>s+val(m),0)
+      +exp.filter(e=>e.paid!==false&&e.date.slice(0,7)===mo).reduce((s,e)=>s+eval_(e),0)
+      +equity.filter(e=>!e.deleted&&e.type==='drawing'&&inPd(e.date)&&e.date.slice(0,7)===mo).reduce((s,e)=>s+(Number(e.amount)||0),0)
+      +loanPayments.filter(p=>!p.deleted&&inPd(p.date)&&p.date.slice(0,7)===mo).reduce((s,p)=>s+(Number(p.principal)||0),0);
+    return {mo,ci,co,net:ci-co};});
+  const totIn=inflow+finIn, totOut=outflow+finOut;
+  reportBody.innerHTML=reportTitle('Cash Flow',`${f} to ${t}`)+`
+    <div class="cards" style="margin-top:18px">
+      <div class="card"><div class="label">Operating in</div><div class="value small pos">${fmt(inflow)}</div><div class="sub">paid sales</div></div>
+      <div class="card"><div class="label">Operating out</div><div class="value small neg">${fmt(outflow)}</div><div class="sub">purchases ${fmt(outPurch)} · expenses ${fmt(outExp)}</div></div>
+      <div class="card"><div class="label">Operating net</div><div class="value small ${opNet>=0?'pos':'neg'}">${fmt(opNet)}</div></div>
+      <div class="card"><div class="label">Financing in</div><div class="value small pos">${fmt(finIn)}</div><div class="sub">capital ${fmt(capIn)} · loans ${fmt(loanIn)}</div></div>
+      <div class="card"><div class="label">Financing out</div><div class="value small neg">${fmt(finOut)}</div><div class="sub">drawings ${fmt(drawOut)} · loan principal ${fmt(principalOut)}</div></div>
+      <div class="card"><div class="label">Net cash flow</div><div class="value ${totalNet>=0?'pos':'neg'}">${fmt(totalNet)}</div><div class="sub">operating + financing</div></div>
+      <div class="card"><div class="label">Credit (not yet cash)</div><div class="value small warn">${fmt(creditSales+creditPurch+creditExp)}</div></div>
+    </div>
+    <div class="report-head"><h3 class="serif">Monthly cash movement</h3></div>
+    <div class="table-wrap"><table><thead><tr><th>Month</th><th class="num">Cash in</th><th class="num">Cash out</th><th class="num">Net</th></tr></thead>
+      <tbody>${months.map(r=>`<tr><td>${r.mo}</td><td class="num pos">${fmt(r.ci)}</td><td class="num neg">${fmt(r.co)}</td><td class="num ${r.net>=0?'pos':'neg'}">${fmt(r.net)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td class="num">${fmt(totIn)}</td><td class="num">${fmt(totOut)}</td><td class="num ${totalNet>=0?'pos':'neg'}">${fmt(totalNet)}</td></tr></tfoot></table></div>
+    <div class="note">Cash in/out include operating (sales, purchases, expenses) and financing (capital, drawings, loan drawdowns and principal repayments). Loan <strong>interest</strong> sits in operating expenses, so only loan <strong>principal</strong> appears under financing — no double count. Cash is counted on a transaction's date when marked <strong>Paid</strong>; credit items are excluded until paid.</div>`;
+  let csv=`${org.name} - Cash Flow,${f} to ${t}\n\nMetric,Amount (${org.currency})\n`;
+  csv+=`Operating in (paid sales),${inflow}\nOperating out,${outflow}\n  purchases,${outPurch}\n  expenses,${outExp}\nOperating net,${opNet}\n`;
+  csv+=`Financing in,${finIn}\n  capital,${capIn}\n  loan drawdowns,${loanIn}\nFinancing out,${finOut}\n  drawings,${drawOut}\n  loan principal,${principalOut}\nFinancing net,${finNet}\n`;
+  csv+=`Net cash flow,${totalNet}\nCredit not yet cash,${creditSales+creditPurch+creditExp}\n\nMonth,Cash in,Cash out,Net\n`;
+  months.forEach(r=>csv+=`${r.mo},${r.ci},${r.co},${r.net}\n`);
+  setReport(`cashflow_${f}_${t}`,csv);
+}
+
+/* ---------- Expenses by category ---------- */
+function renderExpensesReport(f,t){
+  const exp=expenses.filter(e=>!e.deleted&&e.date>=f&&e.date<=t);
+  const total=exp.reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const paid=exp.filter(e=>e.paid!==false).reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const unpaid=total-paid;
+  const rows=EXPENSE_CATEGORIES.map(c=>{const items=exp.filter(e=>e.category===c);
+    return {cat:c,amt:items.reduce((s,e)=>s+(Number(e.amount)||0),0),n:items.length};}).filter(r=>r.amt>0).sort((a,b)=>b.amt-a.amt);
+  reportBody.innerHTML=reportTitle('Expenses by Category',`${f} to ${t}`)+`
+    <div class="cards" style="margin-top:18px">
+      <div class="card"><div class="label">Total expenses</div><div class="value">${fmt(total)}</div><div class="sub">${exp.length} entries</div></div>
+      <div class="card"><div class="label">Paid</div><div class="value small">${fmt(paid)}</div></div>
+      <div class="card"><div class="label">Unpaid (credit)</div><div class="value small ${unpaid>0?'warn':'pos'}">${fmt(unpaid)}</div></div>
+    </div>
+    <div class="table-wrap">${rows.length?`<table><thead><tr><th>Category</th><th class="num">Entries</th><th class="num">Amount</th><th class="num">% of total</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td>${esc(r.cat)}</td><td class="num">${r.n}</td><td class="num">${fmt(r.amt)}</td><td class="num">${total>0?(r.amt/total*100).toFixed(1):'0'}%</td></tr>`).join('')}</tbody>
+      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td></td><td class="num">${fmt(total)}</td><td class="num">100%</td></tr></tfoot></table>`
+      :'<div class="empty">No expenses in this period.</div>'}</div>`;
+  let csv=`${org.name} - Expenses by Category,${f} to ${t}\n\nTotal,${total}\nPaid,${paid}\nUnpaid,${unpaid}\n\nCategory,Entries,Amount,% of total\n`;
+  rows.forEach(r=>csv+=`${csvEsc(r.cat)},${r.n},${r.amt},${total>0?(r.amt/total*100).toFixed(1):'0'}\n`);
+  setReport(`expenses_${f}_${t}`,csv);
+}
+
+/* ---------- Inventory valuation (as at a date) ---------- */
+function renderValuation(t){
+  const rows=products.map(p=>{const q=qtyOnHand(p.id,t);const uc=unitCost(p);
+    return {name:p.name,sku:p.sku,cat:p.category,q,uc,cost:q*uc,retail:q*(Number(p.sale_price)||0)};})
+    .filter(r=>Math.abs(r.q)>1e-9).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||(a.name||'').localeCompare(b.name||''));
+  const tCost=rows.reduce((s,r)=>s+r.cost,0),tRetail=rows.reduce((s,r)=>s+r.retail,0);
+  reportBody.innerHTML=reportTitle('Inventory Valuation',`as at ${t}`)+`
+    <div class="cards" style="margin-top:18px">
+      <div class="card"><div class="label">Total cost value</div><div class="value">${fmt(tCost)}</div><div class="sub">${rows.length} products in stock</div></div>
+      <div class="card"><div class="label">Total retail value</div><div class="value small">${fmt(tRetail)}</div></div>
+      <div class="card"><div class="label">Potential margin</div><div class="value small ${tRetail-tCost>=0?'pos':'neg'}">${fmt(tRetail-tCost)}</div></div>
+    </div>
+    <div class="table-wrap">${rows.length?`<table><thead><tr><th>Product</th><th>Category</th><th class="num">On hand</th><th class="num">Unit cost</th><th class="num">Cost value</th><th class="num">Retail value</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td>${esc(r.name)}<div class="muted" style="font-size:12px">${esc(r.sku||'')}</div></td><td class="muted">${esc(r.cat||'')}</td>
+        <td class="num">${num(r.q)}</td><td class="num">${num(r.uc)}</td><td class="num">${fmt(r.cost)}</td><td class="num">${fmt(r.retail)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td></td><td></td><td></td><td class="num">${fmt(tCost)}</td><td class="num">${fmt(tRetail)}</td></tr></tfoot></table>`
+      :'<div class="empty">No stock on hand at this date.</div>'}</div>
+    <div class="note">Valued at <strong>${org.costing==='average'?'weighted-average':'standard'}</strong> cost. Uses the <strong>To</strong> date as the "as at" date.</div>`;
+  let csv=`${org.name} - Inventory Valuation,as at ${t}\n\nProduct,Code,Category,On hand,Unit cost,Cost value,Retail value\n`;
+  rows.forEach(r=>csv+=`${csvEsc(r.name)},${csvEsc(r.sku)},${csvEsc(r.cat)},${r.q},${r.uc},${r.cost},${r.retail}\n`);
+  csv+=`Total,,,,,${tCost},${tRetail}\n`;
+  setReport(`valuation_${t}`,csv);
+}
+
+/* ---------- Stock aging (FIFO layers) ---------- */
+function consumeLayers(layers,q){for(const l of layers){if(q<=1e-9)break;const take=Math.min(l.qty,q);l.qty-=take;q-=take;}}
+function fifoLayers(p,upto){
+  const ms=movements.filter(m=>!m.deleted&&m.product_id===p.id&&m.date<=upto)
+    .sort((a,b)=>a.date.localeCompare(b.date)||(a.updated_at||'').localeCompare(b.updated_at||''));
+  const firstDate=ms.length?ms[0].date:upto;
+  const layers=[];
+  if(Number(p.opening_qty)>0)layers.push({qty:Number(p.opening_qty),cost:Number(p.cost_price)||0,date:firstDate});
+  for(const m of ms){
+    if(m.type==='in')layers.push({qty:Number(m.qty),cost:Number(m.unit_price)||0,date:m.date});
+    else if(m.type==='adjustment'){if(Number(m.qty)>0)layers.push({qty:Number(m.qty),cost:Number(p.cost_price)||0,date:m.date});else consumeLayers(layers,Math.abs(Number(m.qty)));}
+    else consumeLayers(layers,Math.abs(Number(m.qty)));
+  }
+  return layers.filter(l=>l.qty>1e-9);
+}
+function renderAging(t){
+  const B=['0–30','31–60','61–90','90+'];
+  const bidx=age=>age<=30?0:age<=60?1:age<=90?2:3;
+  const totals=[0,0,0,0];
+  const rows=products.map(p=>{const layers=fifoLayers(p,t);const buckets=[0,0,0,0];
+    layers.forEach(l=>{const v=l.qty*l.cost;buckets[bidx(daysBetween(l.date,t))]+=v;});
+    const tot=buckets.reduce((a,b)=>a+b,0);buckets.forEach((v,i)=>totals[i]+=v);
+    return {name:p.name,sku:p.sku,buckets,tot};}).filter(r=>r.tot>1e-9).sort((a,b)=>b.buckets[3]-a.buckets[3]);
+  const grand=totals.reduce((a,b)=>a+b,0);
+  const slow=grand>0?totals[3]/grand*100:0;
+  reportBody.innerHTML=reportTitle('Stock Aging',`as at ${t}`)+`
+    <div class="cards" style="margin-top:18px">
+      <div class="card"><div class="label">Total stock value</div><div class="value">${fmt(grand)}</div></div>
+      <div class="card"><div class="label">Aged over 90 days</div><div class="value small ${slow>20?'neg':'warn'}">${fmt(totals[3])}</div><div class="sub">${slow.toFixed(1)}% of stock</div></div>
+      <div class="card"><div class="label">Fresh (0–30 days)</div><div class="value small pos">${fmt(totals[0])}</div></div>
+    </div>
+    <div class="table-wrap">${rows.length?`<table><thead><tr><th>Product</th>${B.map(b=>`<th class="num">${b}</th>`).join('')}<th class="num">Total</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td>${esc(r.name)}<div class="muted" style="font-size:12px">${esc(r.sku||'')}</div></td>
+        ${r.buckets.map((v,i)=>`<td class="num ${i===3&&v>0?'neg':''}">${v>0?fmt(v):'—'}</td>`).join('')}<td class="num"><strong>${fmt(r.tot)}</strong></td></tr>`).join('')}</tbody>
+      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td>${totals.map(v=>`<td class="num">${fmt(v)}</td>`).join('')}<td class="num">${fmt(grand)}</td></tr></tfoot></table>`
+      :'<div class="empty">No stock on hand at this date.</div>'}</div>
+    <div class="note">Ages computed by FIFO (oldest stock sold first), valued at purchase cost of each remaining layer. Opening stock is aged from a product's first recorded transaction. Days bucketed relative to the <strong>To</strong> date.</div>`;
+  let csv=`${org.name} - Stock Aging,as at ${t}\n\nProduct,Code,${B.join(',')},Total\n`;
+  rows.forEach(r=>csv+=`${csvEsc(r.name)},${csvEsc(r.sku)},${r.buckets.join(',')},${r.tot}\n`);
+  csv+=`Total,,${totals.join(',')},${grand}\n`;
+  setReport(`aging_${t}`,csv);
+}
+
+function setReport(name,csv){window._reportCSV=csv;window._reportName=name;}
+function exportReportCSV(){
+  if(!window._reportCSV){toast('Generate a report first');return;}
+  const b=new Blob([window._reportCSV],{type:'text/csv'});const u=URL.createObjectURL(b);
+  const a=document.createElement('a');a.href=u;a.download=`${window._reportName}.csv`;a.click();URL.revokeObjectURL(u);
+}
+function monthEndDate(mo){const [y,m]=mo.split('-').map(Number);const d=new Date(y,m,0).getDate();return mo+'-'+String(d).padStart(2,'0');}
+function round2(v){return Math.round((Number(v)||0)*100)/100;}
+function exportMonthlyExcel(){
+  if(typeof XLSX==='undefined'){toast('Excel tool still loading — connect once, then retry.');return;}
+  const f=repFrom.value||'1970-01-01', t=repTo.value||today();
+  const months=monthList(f,t);
+  // products active in the range (any movement in range) or still holding stock at end
+  const active=products.filter(p=>!p.deleted&&(
+    movements.some(m=>!m.deleted&&m.product_id===p.id&&m.date>=f&&m.date<=t)||Math.abs(qtyOnHand(p.id,t))>1e-9))
+    .sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  if(!months.length||!active.length){toast('No data in this period');return;}
+  const build=(metric)=>{
+    const rows=[['Product','Code',...months,'Total']];
+    const totals=months.map(()=>0); let grand=0;
+    const snapshot=(metric==='closeqty'||metric==='closeval');
+    active.forEach(p=>{
+      const vals=months.map(mo=>{
+        const ms=movements.filter(m=>!m.deleted&&m.product_id===p.id&&m.date.slice(0,7)===mo);
+        if(metric==='value')  return ms.filter(m=>m.type==='out').reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0);
+        if(metric==='qty')    return ms.filter(m=>m.type==='out').reduce((s,m)=>s+Math.abs(m.qty),0);
+        if(metric==='profit') return ms.filter(m=>m.type==='out').reduce((s,m)=>s+Math.abs(m.qty)*(m.unit_price-unitCost(p)),0);
+        if(metric==='closeqty')return qtyOnHand(p.id,monthEndDate(mo));
+        if(metric==='closeval')return qtyOnHand(p.id,monthEndDate(mo))*unitCost(p);
+        return 0;
+      });
+      vals.forEach((v,i)=>totals[i]+=v);
+      const rowTot = snapshot ? vals[vals.length-1] : vals.reduce((a,b)=>a+b,0);
+      grand += rowTot;
+      rows.push([p.name,p.sku||'',...vals.map(round2),round2(rowTot)]);
+    });
+    const tot = snapshot ? totals.map(round2) : totals.map(round2);
+    rows.push([snapshot?'Total (month-end)':'Total','',...tot,round2(grand)]);
+    return XLSX.utils.aoa_to_sheet(rows);
+  };
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,build('value'),'Sales value');
+  XLSX.utils.book_append_sheet(wb,build('qty'),'Sales qty');
+  XLSX.utils.book_append_sheet(wb,build('profit'),'Gross profit');
+  XLSX.utils.book_append_sheet(wb,build('closeqty'),'Inventory qty');
+  XLSX.utils.book_append_sheet(wb,build('closeval'),'Inventory value');
+  // cover sheet with context
+  const cover=[[org.name],['Monthly performance by product'],['Period',f+' to '+t],['Currency',org.currency],
+    ['Costing',org.costing==='average'?'Weighted average':'Standard cost'],['Generated',today()],[],
+    ['Sheets:'],['Sales value','revenue of sales per product per month'],['Sales qty','units sold per product per month'],
+    ['Gross profit','sales value minus cost of goods sold'],['Inventory qty','closing stock on hand at each month-end'],
+    ['Inventory value','closing stock valued at product cost at each month-end']];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(cover),'About');
+  wb.SheetNames.unshift(wb.SheetNames.pop()); // move About to front
+  XLSX.writeFile(wb,`${org.name.replace(/[^a-z0-9]+/gi,'_')}_monthly_${f}_${t}.xlsx`);
+  toast('Excel exported');
+}
+
+/* ---------- Settings & team ---------- */
+function renderSettings(){
+  setBiz.value=org.name;setCur.value=org.currency;setCost.value=org.costing;
+  acctInfo.textContent=`${session?session.user.email:''} — role: ${role}`;
+  const owner=can.changeOrg();
+  setBiz.disabled=setCur.disabled=setCost.disabled=!owner;
+  saveOrgBtn.style.display=owner?'':'none';
+  teamCard.style.display=can.manageTeam()?'':'none';
+  setupBanner.innerHTML = CONFIGURED?'':'<div class="setup-banner">⚙️ Not connected yet. Paste your Supabase URL and anon key in the CONFIG block at the top of index.html, then reload.</div>';
+  renderTeamUI();
+}
+async function saveOrg(){
+  if(!can.changeOrg())return;
+  org={name:setBiz.value||'My Business',currency:(setCur.value||'RWF').toUpperCase(),costing:setCost.value};
+  await setMeta('org',org);
+  if(CONFIGURED&&navigator.onLine){await sb.from('organizations').update({name:org.name,currency:org.currency,costing:org.costing}).eq('id',orgId);}
+  const oe=orgs.find(o=>o.id===orgId);if(oe){oe.name=org.name;oe.currency=org.currency;oe.costing=org.costing;await setMeta('orgs',orgs);}
+  document.getElementById('bizName').textContent=org.name;toast('Saved');renderAll();
+}
+async function renderTeamUI(){
+  if(!can.manageTeam()||!CONFIGURED){teamList.innerHTML='';return;}
+  if(!navigator.onLine){teamList.innerHTML='<div class="empty">Connect to manage the team.</div>';return;}
+  const {data,error}=await sb.from('memberships').select('user_id, role').eq('org_id',orgId);
+  if(error){teamList.innerHTML='';return;}
+  teamList.innerHTML=`<table><tbody>${data.map(m=>`<tr>
+    <td>${m.user_id===session.user.id?'You':'<span class="muted">'+m.user_id.slice(0,8)+'…</span>'}</td>
+    <td><span class="pill role">${m.role}</span></td>
+    <td class="num">${m.user_id===session.user.id?'':`<select class="btn ghost small" onchange="changeRole('${m.user_id}',this.value)">
+      ${['staff','manager','owner'].map(r=>`<option ${r===m.role?'selected':''}>${r}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table>`;
+}
+function openInvite(){if(!can.manageTeam())return;invEmail.value='';invRole.value='staff';document.getElementById('inviteOverlay').classList.add('open');}
+async function sendInvite(){
+  const {error}=await sb.rpc('add_member',{target_org:orgId,member_email:invEmail.value.trim(),member_role:invRole.value});
+  if(error){toast(error.message);return;}
+  closeModal('inviteOverlay');toast('Member added');renderTeamUI();
+}
+async function changeRole(uid,newRole){
+  const {error}=await sb.from('memberships').update({role:newRole}).eq('org_id',orgId).eq('user_id',uid);
+  toast(error?error.message:'Role updated');
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+async function loadLocal(){const f=x=>x.org_id===orgId;
+  products=(await getAll('products')).filter(f);movements=(await getAll('movements')).filter(f);
+  suppliers=(await getAll('suppliers')).filter(f);customers=(await getAll('customers')).filter(f);
+  expenses=(await getAll('expenses')).filter(f);
+  equity=(await getAll('equity')).filter(f);loans=(await getAll('loans')).filter(f);loanPayments=(await getAll('loan_payments')).filter(f);}
+function enterApp(){
+  document.getElementById('auth').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('bizName').textContent=org.name;
+  repPeriod.value='month';applyPeriod('month');
+  setNet();applyRoleUI();
+  loadLocal().then(()=>{renderAll();syncNow();});
+}
+(async function init(){
+  await openDB();
+  if(!CONFIGURED){ // let them explore the auth screen but show guidance
+    showErr('Setup needed: paste your Supabase URL and anon key in index.html (CONFIG block at top).');
+    return;
+  }
+  const {data}=await sb.auth.getSession();
+  if(data.session){session=data.session;await onSignedIn();}
+})();
+</script>
+</body>
+</html>
