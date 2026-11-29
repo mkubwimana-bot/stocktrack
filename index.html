@@ -156,6 +156,7 @@
     <button data-view="products">Products</button>
     <button data-view="movements">Movements</button>
     <button data-view="expenses">Expenses</button>
+    <button data-view="financing" id="tabFinancing">Financing</button>
     <button data-view="contacts">Contacts</button>
     <button data-view="reports">Reports</button>
     <button data-view="settings">Settings</button>
@@ -217,6 +218,21 @@
         <div class="field"><label>To</label><input type="date" id="expTo" onchange="renderExpenses()"></div>
       </div>
       <div id="expTable"></div>
+    </section>
+
+    <section class="view" id="financing">
+      <div class="section-title serif">Financing</div>
+      <div class="section-sub">Owner's equity and bank loans</div>
+
+      <div class="row" style="margin-top:8px"><h3 class="serif" style="font-size:18px">Owner's equity</h3>
+        <button class="btn primary" id="addEquityBtn" onclick="openEquity()">+ Capital / drawing</button></div>
+      <div class="cards" id="equityCards" style="margin-top:12px"></div>
+      <div id="equityTable"></div>
+
+      <div class="row" style="margin-top:26px"><h3 class="serif" style="font-size:18px">Bank loans</h3>
+        <button class="btn primary" id="addLoanBtn" onclick="openLoan()">+ Add loan</button></div>
+      <div class="cards" id="loanCards" style="margin-top:12px"></div>
+      <div id="loanList"></div>
     </section>
 
     <section class="view" id="reports">
@@ -403,6 +419,82 @@
   </div>
 </div>
 
+<!-- Equity modal -->
+<div class="overlay" id="equityOverlay">
+  <div class="modal">
+    <h3 class="serif" id="equityTitle">Capital / drawing</h3>
+    <input type="hidden" id="qId">
+    <div class="grid2">
+      <div class="field"><label>Type</label><select id="qType">
+        <option value="contribution">Capital contribution (owner puts in)</option>
+        <option value="drawing">Drawing (owner takes out)</option></select></div>
+      <div class="field"><label>Date</label><input type="date" id="qDate"></div>
+    </div>
+    <div class="field"><label>Amount</label><input id="qAmount" type="number" step="any"></div>
+    <div class="field"><label>Note (optional)</label><input id="qNote"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('equityOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveEquity()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loan modal -->
+<div class="overlay" id="loanOverlay">
+  <div class="modal">
+    <h3 class="serif" id="loanTitle">Add loan</h3>
+    <input type="hidden" id="lId">
+    <div class="field"><label>Lender</label><input id="lLender" placeholder="e.g. Bank of Kigali"></div>
+    <div class="grid2">
+      <div class="field"><label>Principal (amount borrowed)</label><input id="lPrincipal" type="number" step="any"></div>
+      <div class="field"><label>Annual interest rate (%)</label><input id="lRate" type="number" step="any"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Start date</label><input type="date" id="lStart"></div>
+      <div class="field"><label>Number of installments</label><input id="lInstallments" type="number" step="1"></div>
+    </div>
+    <div class="field"><label>Repayment frequency</label><select id="lFreq">
+      <option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="quarterly">Quarterly</option></select></div>
+    <div class="field"><label>Note (optional)</label><input id="lNote"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('loanOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveLoan()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loan schedule modal -->
+<div class="overlay" id="scheduleOverlay">
+  <div class="modal" style="max-width:640px">
+    <h3 class="serif" id="scheduleTitle">Amortization schedule</h3>
+    <div id="scheduleBody"></div>
+    <div class="modal-actions"><button class="btn ghost" onclick="closeModal('scheduleOverlay')">Close</button></div>
+  </div>
+</div>
+
+<!-- Repayment modal -->
+<div class="overlay" id="repayOverlay">
+  <div class="modal">
+    <h3 class="serif">Record repayment</h3>
+    <input type="hidden" id="rpId"><input type="hidden" id="rpLoan">
+    <div class="field"><label id="rpLoanLabel"></label></div>
+    <div class="grid2">
+      <div class="field"><label>Principal</label><input id="rpPrincipal" type="number" step="any" oninput="rpTotal()"></div>
+      <div class="field"><label>Interest</label><input id="rpInterest" type="number" step="any" oninput="rpTotal()"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Date</label><input type="date" id="rpDate"></div>
+      <div class="field"><label>Total installment</label><input id="rpTotalFld" type="number" readonly></div>
+    </div>
+    <div class="field"><label>Note (optional)</label><input id="rpNote"></div>
+    <div class="note">The interest portion is posted automatically to the “Loan interest” expense.</div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('repayOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveRepayment()">Save</button>
+    </div>
+  </div>
+</div>
+
 <!-- Scanner modal -->
 <div class="overlay" id="scanOverlay">
   <div class="modal">
@@ -429,11 +521,11 @@ const CONFIGURED = !SUPABASE_URL.includes('PASTE_');
 const sb = CONFIGURED ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON) : null;
 
 /* ---------- Local cache (IndexedDB) for offline-first ---------- */
-const DB_NAME='stocktrack', DB_VER=3;
+const DB_NAME='stocktrack', DB_VER=4;
 let db;
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,DB_VER);
   r.onupgradeneeded=e=>{const d=e.target.result;
-    ['products','movements','suppliers','customers','expenses'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id'});});
+    ['products','movements','suppliers','customers','expenses','equity','loans','loan_payments'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id'});});
     if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'k'});
     if(!d.objectStoreNames.contains('outbox'))d.createObjectStore('outbox',{keyPath:'key'});};
   r.onsuccess=e=>{db=e.target.result;res()};r.onerror=e=>rej(e);});}
@@ -449,16 +541,19 @@ function setMeta(k,v){return put('meta',{k,v});}
 
 /* ---------- State ---------- */
 let session=null, orgId=null, role='staff', org={name:'StockTrack',currency:'RWF',costing:'standard'}, orgs=[];
-let products=[], movements=[], suppliers=[], customers=[], expenses=[];
+let products=[], movements=[], suppliers=[], customers=[], expenses=[], equity=[], loans=[], loanPayments=[];
 let signupMode=false, syncing=false;
 
 const EXPENSE_CATEGORIES=['Rent & premises','Salaries & wages','Utilities','Transport & logistics','Communication','Office supplies & packaging','Repairs & maintenance','Professional fees','Bank & mobile-money charges','Taxes, licenses & permits','Marketing & advertising','Insurance','Loan interest','Other / miscellaneous'];
+const LOAN_INTEREST_CAT='Loan interest';
 
-const TABLES=['suppliers','customers','products','movements','expenses'];
+const TABLES=['suppliers','customers','products','movements','expenses','equity','loans','loan_payments'];
 const can = {
   editProducts: ()=>['owner','manager'].includes(role),
   editContacts: ()=>['owner','manager'].includes(role),
   editExpenses: ()=>['owner','manager'].includes(role),
+  editFinancing:()=>['owner','manager'].includes(role),
+  seeFinancing: ()=>['owner','manager'].includes(role),
   delete:       ()=>['owner','manager'].includes(role),
   manageTeam:   ()=>role==='owner',
   changeOrg:    ()=>role==='owner',
@@ -634,13 +729,16 @@ function inventoryValue(upto){return products.reduce((s,p)=>s+qtyOnHand(p.id,upt
 /* ============================================================
    RENDER
    ============================================================ */
-function renderAll(){renderDashboard();renderProducts();renderMovements();renderExpenses();renderContacts();renderTeamUI();}
+function renderAll(){renderDashboard();renderProducts();renderMovements();renderExpenses();renderContacts();renderFinancing();renderTeamUI();}
 function applyRoleUI(){
   document.getElementById('addProdBtn').style.display=can.editProducts()?'':'none';
   document.getElementById('addContactBtn').style.display=can.editContacts()?'':'none';
   document.getElementById('addExpenseBtn').style.display=can.editExpenses()?'':'none';
+  document.getElementById('tabFinancing').style.display=can.seeFinancing()?'':'none';
+  document.getElementById('addEquityBtn').style.display=can.editFinancing()?'':'none';
+  document.getElementById('addLoanBtn').style.display=can.editFinancing()?'':'none';
   const v=currentView();
-  const hideFab=(v==='products'&&!can.editProducts())||(v==='contacts'&&!can.editContacts())||(v==='expenses'&&!can.editExpenses());
+  const hideFab=(v==='products'&&!can.editProducts())||(v==='contacts'&&!can.editContacts())||(v==='expenses'&&!can.editExpenses())||v==='financing';
   document.getElementById('fab').style.display=hideFab?'none':'grid';
 }
 function currentView(){return document.querySelector('nav.tabs button.active').dataset.view;}
@@ -660,7 +758,7 @@ document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.cl
   applyRoleUI();
   const v=b.dataset.view;
   if(v==='dashboard')renderDashboard();if(v==='products')renderProducts();if(v==='movements')renderMovements();
-  if(v==='expenses')renderExpenses();if(v==='contacts')renderContacts();if(v==='settings')renderSettings();
+  if(v==='expenses')renderExpenses();if(v==='contacts')renderContacts();if(v==='financing')renderFinancing();if(v==='settings')renderSettings();
 });
 
 function renderDashboard(){
@@ -677,7 +775,9 @@ function renderDashboard(){
     <div class="card"><div class="label">Potential margin</div><div class="value small ${retail-invVal>=0?'pos':'neg'}">${fmt(retail-invVal)}</div></div>
     <div class="card"><div class="label">Low stock items</div><div class="value ${low.length?'neg':'pos'}">${low.length}</div></div>
     <div class="card"><div class="label">Receivable (unpaid sales)</div><div class="value small ${receivable>0?'neg':'pos'}">${fmt(receivable)}</div></div>
-    <div class="card"><div class="label">Payable (purchases & expenses)</div><div class="value small ${payable>0?'warn':'pos'}">${fmt(payable)}</div></div>`;
+    <div class="card"><div class="label">Payable (purchases & expenses)</div><div class="value small ${payable>0?'warn':'pos'}">${fmt(payable)}</div></div>
+    ${can.seeFinancing()?`<div class="card"><div class="label">Loans outstanding</div><div class="value small ${loans.filter(l=>!l.deleted).reduce((s,l)=>s+loanOutstanding(l),0)>0?'warn':'pos'}">${fmt(loans.filter(l=>!l.deleted).reduce((s,l)=>s+loanOutstanding(l),0))}</div></div>
+    <div class="card"><div class="label">Owner's equity</div><div class="value small ${equityTotals().net+retainedEarnings()>=0?'pos':'neg'}">${fmt(equityTotals().net+retainedEarnings())}</div></div>`:''}`;
   lowStock.innerHTML=low.length?`<table><thead><tr><th>Product</th><th>Code</th><th class="num">On hand</th><th class="num">Reorder at</th></tr></thead><tbody>
     ${low.map(p=>`<tr><td>${esc(p.name)}</td><td class="muted">${esc(p.sku||'')}</td>
       <td class="num"><span class="pill low">${num(qtyOnHand(p.id))} ${esc(p.unit||'')}</span></td>
@@ -998,6 +1098,187 @@ async function payExpense(id){
 }
 
 /* ============================================================
+   FINANCING — owner's equity & bank loans (standalone)
+   ============================================================ */
+// ----- Equity -----
+function equityTotals(){
+  const live=equity.filter(e=>!e.deleted);
+  const contrib=live.filter(e=>e.type==='contribution').reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const draw=live.filter(e=>e.type==='drawing').reduce((s,e)=>s+(Number(e.amount)||0),0);
+  return {contrib,draw,net:contrib-draw};
+}
+// retained earnings = all-time net profit (gross profit on sales − all expenses incl. loan interest)
+function retainedEarnings(){
+  const sales=movements.filter(m=>!m.deleted&&m.type==='out');
+  const rev=sales.reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0);
+  const cogs=sales.reduce((s,m)=>{const p=products.find(x=>x.id===m.product_id);return s+Math.abs(m.qty)*(p?unitCost(p):0);},0);
+  const exp=expenses.filter(e=>!e.deleted).reduce((s,e)=>s+(Number(e.amount)||0),0);
+  return rev-cogs-exp;
+}
+// ----- Loans -----
+function loanRepaidPrincipal(loanId){return loanPayments.filter(p=>!p.deleted&&p.loan_id===loanId).reduce((s,p)=>s+(Number(p.principal)||0),0);}
+function loanInterestPaid(loanId){return loanPayments.filter(p=>!p.deleted&&p.loan_id===loanId).reduce((s,p)=>s+(Number(p.interest)||0),0);}
+function loanOutstanding(loan){return (Number(loan.principal)||0)-loanRepaidPrincipal(loan.id);}
+function periodsPerYear(freq){return freq==='weekly'?52:freq==='quarterly'?4:12;}
+function stepDate(dstr,freq,k){const [y,m,d]=dstr.split('-').map(Number);const base=new Date(y,m-1,d);
+  if(freq==='weekly')base.setDate(base.getDate()+7*k);
+  else if(freq==='quarterly')base.setMonth(base.getMonth()+3*k);
+  else base.setMonth(base.getMonth()+k);
+  return base.getFullYear()+'-'+String(base.getMonth()+1).padStart(2,'0')+'-'+String(base.getDate()).padStart(2,'0');}
+function amortSchedule(loan){
+  const P=Number(loan.principal)||0, n=Math.max(1,parseInt(loan.installments)||1);
+  const i=(Number(loan.annual_rate)||0)/100/periodsPerYear(loan.frequency);
+  const A = i>0 ? P*i/(1-Math.pow(1+i,-n)) : P/n;
+  let bal=P;const rows=[];
+  for(let k=1;k<=n;k++){
+    const interest=i>0?bal*i:0;
+    let principal=A-interest;
+    if(k===n){principal=bal;} // clear rounding on final
+    bal=Math.max(0,bal-principal);
+    rows.push({k,date:stepDate(loan.start_date,loan.frequency,k),installment:principal+interest,interest,principal,balance:bal});
+  }
+  return {rows,installment:A};
+}
+function renderFinancing(){
+  if(!can.seeFinancing())return;
+  // --- equity ---
+  const et=equityTotals(), re=retainedEarnings();
+  document.getElementById('equityCards').innerHTML=`
+    <div class="card"><div class="label">Capital contributed</div><div class="value small">${fmt(et.contrib)}</div></div>
+    <div class="card"><div class="label">Drawings</div><div class="value small neg">${fmt(et.draw)}</div></div>
+    <div class="card"><div class="label">Retained earnings</div><div class="value small ${re>=0?'pos':'neg'}">${fmt(re)}</div><div class="sub">net profit to date</div></div>
+    <div class="card"><div class="label">Owner's equity</div><div class="value ${et.net+re>=0?'pos':'neg'}">${fmt(et.net+re)}</div></div>`;
+  const elist=equity.filter(e=>!e.deleted).sort((a,b)=>b.date.localeCompare(a.date)||(b.updated_at||'').localeCompare(a.updated_at||''));
+  document.getElementById('equityTable').innerHTML=elist.length?`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Note</th><th class="num">Amount</th>${can.editFinancing()?'<th></th>':''}</tr></thead><tbody>
+    ${elist.map(e=>`<tr><td>${e.date}</td><td><span class="pill ${e.type==='contribution'?'in':'out'}">${e.type==='contribution'?'capital':'drawing'}</span></td>
+      <td class="muted">${esc(e.note||'')}</td><td class="num">${fmt(e.amount)}</td>
+      ${can.editFinancing()?`<td class="num"><button class="btn ghost small" onclick="openEquity('${e.id}')">Edit</button> <button class="btn danger small" onclick="delEquity('${e.id}')">✕</button></td>`:''}</tr>`).join('')}</tbody></table></div>`
+    :'<div class="table-wrap"><div class="empty">No capital or drawings recorded.</div></div>';
+  // --- loans ---
+  const live=loans.filter(l=>!l.deleted);
+  const totalOut=live.reduce((s,l)=>s+loanOutstanding(l),0);
+  const totalBorrowed=live.reduce((s,l)=>s+(Number(l.principal)||0),0);
+  const totalInt=live.reduce((s,l)=>s+loanInterestPaid(l.id),0);
+  document.getElementById('loanCards').innerHTML=`
+    <div class="card"><div class="label">Total borrowed</div><div class="value small">${fmt(totalBorrowed)}</div><div class="sub">${live.length} loan${live.length===1?'':'s'}</div></div>
+    <div class="card"><div class="label">Outstanding balance</div><div class="value ${totalOut>0?'warn':'pos'}">${fmt(totalOut)}</div></div>
+    <div class="card"><div class="label">Interest paid to date</div><div class="value small">${fmt(totalInt)}</div></div>`;
+  const lsorted=live.sort((a,b)=>b.start_date.localeCompare(a.start_date));
+  document.getElementById('loanList').innerHTML=lsorted.length?lsorted.map(l=>{
+    const out=loanOutstanding(l), pays=loanPayments.filter(p=>!p.deleted&&p.loan_id===l.id).sort((a,b)=>b.date.localeCompare(a.date));
+    return `<div class="table-wrap" style="margin-bottom:14px"><div style="padding:13px 14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
+      <div><strong>${esc(l.lender)}</strong><div class="muted" style="font-size:12.5px">${fmt(l.principal)} @ ${num(l.annual_rate)}% · ${l.installments} ${l.frequency} · from ${l.start_date}${l.note?' · '+esc(l.note):''}</div>
+        <div style="font-size:13px;margin-top:4px">Outstanding: <strong class="${out>0?'warn':'pos'}">${fmt(out)}</strong> · interest paid ${fmt(loanInterestPaid(l.id))}</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn ghost small" onclick="showSchedule('${l.id}')">Schedule</button>
+        ${can.editFinancing()?`<button class="btn accent small" onclick="openRepayment('${l.id}')">Repay</button>`:''}
+        ${can.editFinancing()?`<button class="btn ghost small" onclick="openLoan('${l.id}')">Edit</button>`:''}
+        ${can.editFinancing()?`<button class="btn danger small" onclick="delLoan('${l.id}')">✕</button>`:''}
+      </div></div>
+      ${pays.length?`<table><thead><tr><th>Date</th><th class="num">Principal</th><th class="num">Interest</th><th class="num">Total</th>${can.editFinancing()?'<th></th>':''}</tr></thead><tbody>
+        ${pays.map(p=>`<tr><td>${p.date}</td><td class="num">${fmt(p.principal)}</td><td class="num">${fmt(p.interest)}</td><td class="num">${fmt((Number(p.principal)||0)+(Number(p.interest)||0))}</td>
+        ${can.editFinancing()?`<td class="num"><button class="btn ghost small" onclick="openRepayment('${l.id}','${p.id}')">Edit</button> <button class="btn danger small" onclick="delRepayment('${p.id}')">✕</button></td>`:''}</tr>`).join('')}</tbody></table>`
+        :'<div class="empty" style="padding:16px">No repayments yet.</div>'}
+    </div>`;}).join('')
+    :'<div class="table-wrap"><div class="empty">No loans recorded.</div></div>';
+}
+function openEquity(id){
+  if(!can.editFinancing()){toast('Only owners and managers can record equity.');return;}
+  if(id){const e=equity.find(x=>x.id===id);if(!e)return;equityTitle.textContent='Edit entry';qId.value=e.id;qType.value=e.type;qDate.value=e.date;qAmount.value=e.amount;qNote.value=e.note||'';}
+  else{equityTitle.textContent='Capital / drawing';qId.value='';qType.value='contribution';qDate.value=today();qAmount.value='';qNote.value='';}
+  document.getElementById('equityOverlay').classList.add('open');
+}
+async function saveEquity(){
+  const amt=+qAmount.value;if(!amt){toast('Enter an amount');return;}
+  const existing=qId.value?await getOne('equity',qId.value):null;
+  const e={...(existing||{}),id:qId.value||crypto.randomUUID(),type:qType.value,amount:amt,date:qDate.value||today(),note:qNote.value.trim(),deleted:false};
+  await localWrite('equity',e);await loadLocal();closeModal('equityOverlay');renderFinancing();renderDashboard();
+}
+async function delEquity(id){
+  if(!can.editFinancing())return;if(!confirm('Delete this entry?'))return;
+  const e=await getOne('equity',id);if(!e)return;e.deleted=true;await localWrite('equity',e);
+  await loadLocal();renderFinancing();renderDashboard();
+}
+function openLoan(id){
+  if(!can.editFinancing()){toast('Only owners and managers can manage loans.');return;}
+  if(id){const l=loans.find(x=>x.id===id);if(!l)return;loanTitle.textContent='Edit loan';lId.value=l.id;lLender.value=l.lender||'';lPrincipal.value=l.principal;lRate.value=l.annual_rate;lStart.value=l.start_date;lInstallments.value=l.installments;lFreq.value=l.frequency;lNote.value=l.note||'';}
+  else{loanTitle.textContent='Add loan';lId.value='';lLender.value='';lPrincipal.value='';lRate.value='';lStart.value=today();lInstallments.value=12;lFreq.value='monthly';lNote.value='';}
+  document.getElementById('loanOverlay').classList.add('open');
+}
+async function saveLoan(){
+  if(!lLender.value.trim()){toast('Enter the lender');return;}
+  if(!(+lPrincipal.value)){toast('Enter the principal');return;}
+  const existing=lId.value?await getOne('loans',lId.value):null;
+  const l={...(existing||{}),id:lId.value||crypto.randomUUID(),lender:lLender.value.trim(),principal:+lPrincipal.value||0,
+    annual_rate:+lRate.value||0,start_date:lStart.value||today(),installments:parseInt(lInstallments.value)||1,
+    frequency:lFreq.value,note:lNote.value.trim(),deleted:false};
+  await localWrite('loans',l);await loadLocal();closeModal('loanOverlay');renderFinancing();renderDashboard();
+}
+async function delLoan(id){
+  if(!can.editFinancing())return;
+  const l=loans.find(x=>x.id===id);const n=loanPayments.filter(p=>!p.deleted&&p.loan_id===id).length;
+  if(!confirm(`Delete this loan${n?' and its '+n+' repayment(s)':''}? Linked interest expenses will also be removed.`))return;
+  for(const p of loanPayments.filter(p=>!p.deleted&&p.loan_id===id)){await removeLinkedExpense(p);p.deleted=true;await localWrite('loan_payments',p);}
+  l.deleted=true;await localWrite('loans',l);
+  await loadLocal();renderFinancing();renderExpenses();renderDashboard();
+}
+function showSchedule(loanId){
+  const l=loans.find(x=>x.id===loanId);if(!l)return;
+  const {rows,installment}=amortSchedule(l);
+  scheduleTitle.textContent='Schedule — '+l.lender;
+  document.getElementById('scheduleBody').innerHTML=`<div class="section-sub">Level installment ≈ <strong>${fmt(installment)}</strong> per ${l.frequency.replace('ly','')} · ${l.installments} payments</div>
+    <div class="table-wrap"><table><thead><tr><th>#</th><th>Date</th><th class="num">Installment</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Balance</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${r.k}</td><td>${r.date}</td><td class="num">${fmt(r.installment)}</td><td class="num">${fmt(r.interest)}</td><td class="num">${fmt(r.principal)}</td><td class="num">${fmt(r.balance)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="note">This is a guide. Record actual repayments with “Repay” — you can match the schedule or enter different amounts.</div>`;
+  document.getElementById('scheduleOverlay').classList.add('open');
+}
+function rpTotal(){rpTotalFld.value=((+rpPrincipal.value||0)+(+rpInterest.value||0)).toFixed(2);}
+function openRepayment(loanId,payId){
+  if(!can.editFinancing()){toast('Only owners and managers can record repayments.');return;}
+  const l=loans.find(x=>x.id===loanId);if(!l)return;
+  rpLoan.value=loanId;rpLoanLabel.textContent=l.lender+' — outstanding '+fmt(loanOutstanding(l));
+  if(payId){const p=loanPayments.find(x=>x.id===payId);rpId.value=p.id;rpPrincipal.value=p.principal;rpInterest.value=p.interest;rpDate.value=p.date;rpNote.value=p.note||'';}
+  else{
+    rpId.value='';
+    // prefill from the next scheduled installment
+    const {rows}=amortSchedule(l);const done=loanPayments.filter(p=>!p.deleted&&p.loan_id===loanId).length;
+    const next=rows[Math.min(done,rows.length-1)];
+    rpPrincipal.value=next?round2(next.principal):'';rpInterest.value=next?round2(next.interest):'';
+    rpDate.value=next?next.date:today();rpNote.value='';
+  }
+  rpTotal();
+  document.getElementById('repayOverlay').classList.add('open');
+}
+async function saveRepayment(){
+  const principal=+rpPrincipal.value||0, interest=+rpInterest.value||0;
+  if(!principal&&!interest){toast('Enter principal and/or interest');return;}
+  const loan=loans.find(x=>x.id===rpLoan.value);
+  const existing=rpId.value?await getOne('loan_payments',rpId.value):null;
+  const p={...(existing||{}),id:rpId.value||crypto.randomUUID(),loan_id:rpLoan.value,date:rpDate.value||today(),
+    principal,interest,note:rpNote.value.trim(),deleted:false,expense_id:existing?existing.expense_id:null};
+  // auto-post interest to a linked 'Loan interest' expense
+  if(interest>0){
+    const exId=p.expense_id||crypto.randomUUID();
+    const ex={id:exId,org_id:orgId,category:LOAN_INTEREST_CAT,description:'Loan interest — '+(loan?loan.lender:''),
+      amount:interest,date:p.date,paid:true,supplier_id:null,reference:'',deleted:false};
+    await localWrite('expenses',ex);p.expense_id=exId;
+  }else if(p.expense_id){ // interest removed → delete the linked expense
+    await removeLinkedExpense(p);p.expense_id=null;
+  }
+  await localWrite('loan_payments',p);
+  await loadLocal();closeModal('repayOverlay');renderFinancing();renderExpenses();renderDashboard();
+}
+async function removeLinkedExpense(p){
+  if(!p.expense_id)return;const ex=await getOne('expenses',p.expense_id);
+  if(ex&&!ex.deleted){ex.deleted=true;await localWrite('expenses',ex);}
+}
+async function delRepayment(id){
+  if(!can.editFinancing())return;if(!confirm('Delete this repayment? Its linked interest expense is also removed.'))return;
+  const p=await getOne('loan_payments',id);if(!p)return;await removeLinkedExpense(p);p.deleted=true;await localWrite('loan_payments',p);
+  await loadLocal();renderFinancing();renderExpenses();renderDashboard();
+}
+
+/* ============================================================
    REPORTS
    ============================================================ */
 function csvEsc(s){return '"'+String(s==null?'':s).replace(/"/g,'""')+'"';}
@@ -1088,27 +1369,44 @@ function renderCashFlow(f,t){
   const creditSales=sales.filter(m=>m.paid===false).reduce((s,m)=>s+val(m),0);
   const creditPurch=purch.filter(m=>m.paid===false).reduce((s,m)=>s+val(m),0);
   const creditExp=exp.filter(e=>e.paid===false).reduce((s,e)=>s+eval_(e),0);
-  const net=inflow-outflow;
+  const opNet=inflow-outflow;
+  // --- financing cash flows ---
+  const inPd=d=>d>=f&&d<=t;
+  const capIn=equity.filter(e=>!e.deleted&&e.type==='contribution'&&inPd(e.date)).reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const drawOut=equity.filter(e=>!e.deleted&&e.type==='drawing'&&inPd(e.date)).reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const loanIn=loans.filter(l=>!l.deleted&&inPd(l.start_date)).reduce((s,l)=>s+(Number(l.principal)||0),0);
+  const principalOut=loanPayments.filter(p=>!p.deleted&&inPd(p.date)).reduce((s,p)=>s+(Number(p.principal)||0),0); // interest excluded (sits in operating)
+  const finIn=capIn+loanIn, finOut=drawOut+principalOut, finNet=finIn-finOut;
+  const totalNet=opNet+finNet;
   const months=monthList(f,t).map(mo=>{
-    const ci=sales.filter(m=>m.paid!==false&&m.date.slice(0,7)===mo).reduce((s,m)=>s+val(m),0);
+    const ci=sales.filter(m=>m.paid!==false&&m.date.slice(0,7)===mo).reduce((s,m)=>s+val(m),0)
+      +equity.filter(e=>!e.deleted&&e.type==='contribution'&&inPd(e.date)&&e.date.slice(0,7)===mo).reduce((s,e)=>s+(Number(e.amount)||0),0)
+      +loans.filter(l=>!l.deleted&&inPd(l.start_date)&&l.start_date.slice(0,7)===mo).reduce((s,l)=>s+(Number(l.principal)||0),0);
     const co=purch.filter(m=>m.paid!==false&&m.date.slice(0,7)===mo).reduce((s,m)=>s+val(m),0)
-      +exp.filter(e=>e.paid!==false&&e.date.slice(0,7)===mo).reduce((s,e)=>s+eval_(e),0);
+      +exp.filter(e=>e.paid!==false&&e.date.slice(0,7)===mo).reduce((s,e)=>s+eval_(e),0)
+      +equity.filter(e=>!e.deleted&&e.type==='drawing'&&inPd(e.date)&&e.date.slice(0,7)===mo).reduce((s,e)=>s+(Number(e.amount)||0),0)
+      +loanPayments.filter(p=>!p.deleted&&inPd(p.date)&&p.date.slice(0,7)===mo).reduce((s,p)=>s+(Number(p.principal)||0),0);
     return {mo,ci,co,net:ci-co};});
+  const totIn=inflow+finIn, totOut=outflow+finOut;
   reportBody.innerHTML=reportTitle('Cash Flow',`${f} to ${t}`)+`
     <div class="cards" style="margin-top:18px">
-      <div class="card"><div class="label">Cash inflow</div><div class="value pos">${fmt(inflow)}</div><div class="sub">paid sales</div></div>
-      <div class="card"><div class="label">Cash outflow</div><div class="value neg">${fmt(outflow)}</div><div class="sub">purchases ${fmt(outPurch)} · expenses ${fmt(outExp)}</div></div>
-      <div class="card"><div class="label">Net cash flow</div><div class="value ${net>=0?'pos':'neg'}">${fmt(net)}</div></div>
-      <div class="card"><div class="label">Credit sales (not yet cash)</div><div class="value small warn">${fmt(creditSales)}</div></div>
-      <div class="card"><div class="label">Credit purchases & expenses</div><div class="value small warn">${fmt(creditPurch+creditExp)}</div></div>
+      <div class="card"><div class="label">Operating in</div><div class="value small pos">${fmt(inflow)}</div><div class="sub">paid sales</div></div>
+      <div class="card"><div class="label">Operating out</div><div class="value small neg">${fmt(outflow)}</div><div class="sub">purchases ${fmt(outPurch)} · expenses ${fmt(outExp)}</div></div>
+      <div class="card"><div class="label">Operating net</div><div class="value small ${opNet>=0?'pos':'neg'}">${fmt(opNet)}</div></div>
+      <div class="card"><div class="label">Financing in</div><div class="value small pos">${fmt(finIn)}</div><div class="sub">capital ${fmt(capIn)} · loans ${fmt(loanIn)}</div></div>
+      <div class="card"><div class="label">Financing out</div><div class="value small neg">${fmt(finOut)}</div><div class="sub">drawings ${fmt(drawOut)} · loan principal ${fmt(principalOut)}</div></div>
+      <div class="card"><div class="label">Net cash flow</div><div class="value ${totalNet>=0?'pos':'neg'}">${fmt(totalNet)}</div><div class="sub">operating + financing</div></div>
+      <div class="card"><div class="label">Credit (not yet cash)</div><div class="value small warn">${fmt(creditSales+creditPurch+creditExp)}</div></div>
     </div>
     <div class="report-head"><h3 class="serif">Monthly cash movement</h3></div>
     <div class="table-wrap"><table><thead><tr><th>Month</th><th class="num">Cash in</th><th class="num">Cash out</th><th class="num">Net</th></tr></thead>
       <tbody>${months.map(r=>`<tr><td>${r.mo}</td><td class="num pos">${fmt(r.ci)}</td><td class="num neg">${fmt(r.co)}</td><td class="num ${r.net>=0?'pos':'neg'}">${fmt(r.net)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td class="num">${fmt(inflow)}</td><td class="num">${fmt(outflow)}</td><td class="num ${net>=0?'pos':'neg'}">${fmt(net)}</td></tr></tfoot></table></div>
-    <div class="note">Cash is counted on a transaction's date when it's marked <strong>Paid</strong>. Items still <strong>On credit</strong> are listed separately and become cash when you mark them paid (Movements tab). Note: there's no separate settlement-date field, so a credit item settled later is treated as paid on its original date.</div>`;
+      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td class="num">${fmt(totIn)}</td><td class="num">${fmt(totOut)}</td><td class="num ${totalNet>=0?'pos':'neg'}">${fmt(totalNet)}</td></tr></tfoot></table></div>
+    <div class="note">Cash in/out include operating (sales, purchases, expenses) and financing (capital, drawings, loan drawdowns and principal repayments). Loan <strong>interest</strong> sits in operating expenses, so only loan <strong>principal</strong> appears under financing — no double count. Cash is counted on a transaction's date when marked <strong>Paid</strong>; credit items are excluded until paid.</div>`;
   let csv=`${org.name} - Cash Flow,${f} to ${t}\n\nMetric,Amount (${org.currency})\n`;
-  csv+=`Cash inflow,${inflow}\nCash outflow,${outflow}\n  of which purchases,${outPurch}\n  of which expenses,${outExp}\nNet cash flow,${net}\nCredit sales,${creditSales}\nCredit purchases,${creditPurch}\nCredit expenses,${creditExp}\n\nMonth,Cash in,Cash out,Net\n`;
+  csv+=`Operating in (paid sales),${inflow}\nOperating out,${outflow}\n  purchases,${outPurch}\n  expenses,${outExp}\nOperating net,${opNet}\n`;
+  csv+=`Financing in,${finIn}\n  capital,${capIn}\n  loan drawdowns,${loanIn}\nFinancing out,${finOut}\n  drawings,${drawOut}\n  loan principal,${principalOut}\nFinancing net,${finNet}\n`;
+  csv+=`Net cash flow,${totalNet}\nCredit not yet cash,${creditSales+creditPurch+creditExp}\n\nMonth,Cash in,Cash out,Net\n`;
   months.forEach(r=>csv+=`${r.mo},${r.ci},${r.co},${r.net}\n`);
   setReport(`cashflow_${f}_${t}`,csv);
 }
@@ -1308,7 +1606,8 @@ async function changeRole(uid,newRole){
 async function loadLocal(){const f=x=>x.org_id===orgId;
   products=(await getAll('products')).filter(f);movements=(await getAll('movements')).filter(f);
   suppliers=(await getAll('suppliers')).filter(f);customers=(await getAll('customers')).filter(f);
-  expenses=(await getAll('expenses')).filter(f);}
+  expenses=(await getAll('expenses')).filter(f);
+  equity=(await getAll('equity')).filter(f);loans=(await getAll('loans')).filter(f);loanPayments=(await getAll('loan_payments')).filter(f);}
 function enterApp(){
   document.getElementById('auth').style.display='none';
   document.getElementById('app').style.display='block';
