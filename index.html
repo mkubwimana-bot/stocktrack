@@ -185,6 +185,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn primary" onclick="openMovement(null,'out')">Record sales</button>
           <button class="btn ghost" onclick="openMovement(null,'in')">Increase stock (purchases)</button>
+          <button class="btn accent" id="landedBtn" onclick="openPurchase()">Landed purchase</button>
           <button class="btn ghost" onclick="openMovement(null,'adjustment')">Stock adjustment</button>
           <button class="btn ghost" onclick="scanToSell()">⌖ Scan to sell</button>
         </div></div>
@@ -196,6 +197,7 @@
         <div class="field"><label>To</label><input type="date" id="movTo" onchange="renderMovements()"></div>
       </div>
       <div id="movTable"></div>
+      <div id="purchaseList"></div>
     </section>
 
     <section class="view" id="contacts">
@@ -419,6 +421,40 @@
   </div>
 </div>
 
+<!-- Landed purchase modal -->
+<div class="overlay" id="purchaseOverlay">
+  <div class="modal" style="max-width:720px">
+    <h3 class="serif" id="purchaseTitle">Landed purchase</h3>
+    <input type="hidden" id="puId">
+    <div class="grid2">
+      <div class="field"><label>Date</label><input type="date" id="puDate"></div>
+      <div class="field"><label>Supplier / factory (optional)</label><select id="puSupplier"></select></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Goods payment (Ex-Works)</label><select id="puGoodsPaid">
+        <option value="true">Cash</option><option value="false">Credit</option></select></div>
+      <div class="field"><label>Allocation basis</label><select id="puBasis" onchange="renderPurchasePreview()">
+        <option value="value">By value (Ex-Works)</option><option value="quantity">By quantity</option></select></div>
+    </div>
+
+    <div style="margin-top:6px;font-weight:600;font-size:13px;color:var(--muted)">PRODUCTS</div>
+    <div id="puLines"></div>
+    <button type="button" class="btn ghost small" onclick="addPurchaseLine()">+ Add product</button>
+
+    <div style="margin-top:14px;font-weight:600;font-size:13px;color:var(--muted)">SHARED COSTS (cash)</div>
+    <div id="puCosts"></div>
+    <button type="button" class="btn ghost small" onclick="addPurchaseCost()">+ Add cost</button>
+
+    <div id="puPreview" class="note" style="margin-top:14px"></div>
+
+    <div class="field" style="margin-top:12px"><label>Note (optional)</label><input id="puNote"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('purchaseOverlay')">Cancel</button>
+      <button class="btn primary" onclick="savePurchase()">Save purchase</button>
+    </div>
+  </div>
+</div>
+
 <!-- Equity modal -->
 <div class="overlay" id="equityOverlay">
   <div class="modal">
@@ -521,11 +557,11 @@ const CONFIGURED = !SUPABASE_URL.includes('PASTE_');
 const sb = CONFIGURED ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON) : null;
 
 /* ---------- Local cache (IndexedDB) for offline-first ---------- */
-const DB_NAME='stocktrack', DB_VER=4;
+const DB_NAME='stocktrack', DB_VER=5;
 let db;
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,DB_VER);
   r.onupgradeneeded=e=>{const d=e.target.result;
-    ['products','movements','suppliers','customers','expenses','equity','loans','loan_payments'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id'});});
+    ['products','movements','suppliers','customers','expenses','equity','loans','loan_payments','purchases'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id'});});
     if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'k'});
     if(!d.objectStoreNames.contains('outbox'))d.createObjectStore('outbox',{keyPath:'key'});};
   r.onsuccess=e=>{db=e.target.result;res()};r.onerror=e=>rej(e);});}
@@ -541,19 +577,20 @@ function setMeta(k,v){return put('meta',{k,v});}
 
 /* ---------- State ---------- */
 let session=null, orgId=null, role='staff', org={name:'StockTrack',currency:'RWF',costing:'standard'}, orgs=[];
-let products=[], movements=[], suppliers=[], customers=[], expenses=[], equity=[], loans=[], loanPayments=[];
+let products=[], movements=[], suppliers=[], customers=[], expenses=[], equity=[], loans=[], loanPayments=[], purchases=[];
 let signupMode=false, syncing=false;
 
 const EXPENSE_CATEGORIES=['Rent & premises','Salaries & wages','Utilities','Transport & logistics','Communication','Office supplies & packaging','Repairs & maintenance','Professional fees','Bank & mobile-money charges','Taxes, licenses & permits','Marketing & advertising','Insurance','Loan interest','Other / miscellaneous'];
 const LOAN_INTEREST_CAT='Loan interest';
 
-const TABLES=['suppliers','customers','products','movements','expenses','equity','loans','loan_payments'];
+const TABLES=['suppliers','customers','products','movements','expenses','equity','loans','loan_payments','purchases'];
 const can = {
   editProducts: ()=>['owner','manager'].includes(role),
   editContacts: ()=>['owner','manager'].includes(role),
   editExpenses: ()=>['owner','manager'].includes(role),
   editFinancing:()=>['owner','manager'].includes(role),
   seeFinancing: ()=>['owner','manager'].includes(role),
+  editPurchases:()=>['owner','manager'].includes(role),
   delete:       ()=>['owner','manager'].includes(role),
   manageTeam:   ()=>role==='owner',
   changeOrg:    ()=>role==='owner',
@@ -737,6 +774,7 @@ function applyRoleUI(){
   document.getElementById('tabFinancing').style.display=can.seeFinancing()?'':'none';
   document.getElementById('addEquityBtn').style.display=can.editFinancing()?'':'none';
   document.getElementById('addLoanBtn').style.display=can.editFinancing()?'':'none';
+  document.getElementById('landedBtn').style.display=can.editPurchases()?'':'none';
   const v=currentView();
   const hideFab=(v==='products'&&!can.editProducts())||(v==='contacts'&&!can.editContacts())||(v==='expenses'&&!can.editExpenses())||v==='financing';
   document.getElementById('fab').style.display=hideFab?'none':'grid';
@@ -937,6 +975,21 @@ function renderMovements(){
       ${can.delete()?`<td class="num"><button class="btn ghost small" onclick="openMovement('${m.id}')">Edit</button> <button class="btn danger small" onclick="delMovement('${m.id}')">✕</button></td>`:''}</tr>`;}).join('')}</tbody></table></div>`
     :'<div class="table-wrap"><div class="empty">No movements for this filter.</div></div>';
   movTable.innerHTML=summary+table;
+  renderPurchasesList();
+}
+function renderPurchasesList(){
+  const el=document.getElementById('purchaseList');if(!el)return;
+  const list=purchases.filter(p=>!p.deleted).sort((a,b)=>b.date.localeCompare(a.date));
+  if(!list.length){el.innerHTML='';return;}
+  el.innerHTML=`<div class="report-head"><h3 class="serif" style="font-size:17px">Landed purchases</h3></div>
+    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Supplier</th><th class="num">Items</th><th class="num">Ex-Works</th><th class="num">Capitalized</th><th class="num">Landed total</th><th>Basis</th>${can.editPurchases()?'<th></th>':''}</tr></thead><tbody>
+    ${list.map(pu=>{const s=suppliers.find(x=>x.id===pu.supplier_id);
+      const exw=(pu.lines||[]).reduce((a,l)=>a+(+l.exworks||0),0);
+      const cap=(pu.costs||[]).filter(c=>c.mode==='capitalize').reduce((a,c)=>a+(+c.amount||0),0);
+      return `<tr><td>${pu.date}</td><td class="muted">${esc(s?s.name:'—')}</td><td class="num">${(pu.lines||[]).length}</td>
+        <td class="num">${fmt(exw)}</td><td class="num">${fmt(cap)}</td><td class="num">${fmt(exw+cap)}</td>
+        <td class="muted">${pu.basis==='quantity'?'quantity':'value'}</td>
+        ${can.editPurchases()?`<td class="num"><button class="btn ghost small" onclick="openPurchase('${pu.id}')">Edit</button> <button class="btn danger small" onclick="deletePurchase('${pu.id}')">✕</button></td>`:''}</tr>`;}).join('')}</tbody></table></div>`;
 }
 async function delMovement(id){
   if(!can.delete()){toast('Only owners and managers can delete.');return;}
@@ -1095,6 +1148,116 @@ async function payExpense(id){
   if(!can.editExpenses()){toast('Only owners and managers can change payment status.');return;}
   const e=await getOne('expenses',id);if(!e)return;e.paid=true;await localWrite('expenses',e);
   await loadLocal();renderExpenses();renderDashboard();toast('Marked as paid');
+}
+
+/* ============================================================
+   COSTING — landed purchases (allocates shared costs to stock)
+   ============================================================ */
+let _puLines=[], _puCosts=[]; // working rows while the modal is open
+function productUnit(pid){const p=products.find(x=>x.id===pid);return p&&p.unit?p.unit:'';}
+function livePurchaseProducts(){return products.filter(p=>!p.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||''));}
+function purchaseProductOptions(sel){return '<option value="">— select product —</option>'+livePurchaseProducts().map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}${p.sku?' ('+esc(p.sku)+')':''}</option>`).join('');}
+function openPurchase(id){
+  if(!can.editPurchases()){toast('Only owners and managers can record purchases.');return;}
+  puSupplier.innerHTML='<option value="">— none —</option>'+suppliers.filter(s=>!s.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  if(id){const pu=purchases.find(x=>x.id===id);if(!pu)return;purchaseTitle.textContent='Edit landed purchase';puId.value=pu.id;
+    puDate.value=pu.date;puSupplier.value=pu.supplier_id||'';puGoodsPaid.value=String(pu.goods_paid!==false);puBasis.value=pu.basis||'value';puNote.value=pu.note||'';
+    _puLines=(pu.lines||[]).map(l=>({...l}));_puCosts=(pu.costs||[]).map(c=>({label:c.label,amount:c.amount,mode:c.mode,category:c.category||'Transport & logistics'}));
+  }else{purchaseTitle.textContent='Landed purchase';puId.value='';puDate.value=today();puSupplier.value='';puGoodsPaid.value='true';puBasis.value='value';puNote.value='';
+    _puLines=[{product_id:'',qty:'',exworks:''}];
+    _puCosts=[{label:'Transport',amount:'',mode:'capitalize',category:'Transport & logistics'},{label:'Tax / duty',amount:'',mode:'capitalize',category:'Taxes, licenses & permits'}];
+  }
+  renderPurchaseRows();
+  document.getElementById('purchaseOverlay').classList.add('open');
+}
+function renderPurchaseRows(){
+  puLines.innerHTML=_puLines.map((l,i)=>`<div class="grid2" style="grid-template-columns:1fr 90px 120px 28px;gap:6px;margin-bottom:6px;align-items:center">
+    <select onchange="puLineSet(${i},'product_id',this.value)">${purchaseProductOptions(l.product_id)}</select>
+    <input type="number" step="any" placeholder="${productUnit(l.product_id)||'qty'}" value="${l.qty}" title="Quantity in ${esc(productUnit(l.product_id)||'units')}" oninput="puLineSet(${i},'qty',this.value)">
+    <input type="number" step="any" placeholder="Ex-Works total" value="${l.exworks}" oninput="puLineSet(${i},'exworks',this.value)">
+    <button type="button" class="btn danger small" onclick="puRemoveLine(${i})" title="remove">✕</button></div>`).join('');
+  puCosts.innerHTML=_puCosts.map((c,i)=>`<div class="grid2" style="grid-template-columns:1fr 110px 1fr 28px;gap:6px;margin-bottom:6px;align-items:center">
+    <input placeholder="label (e.g. Clearing)" value="${esc(c.label||'')}" oninput="puCostSet(${i},'label',this.value)">
+    <input type="number" step="any" placeholder="amount" value="${c.amount}" oninput="puCostSet(${i},'amount',this.value)">
+    <select onchange="puCostSet(${i},'mode',this.value)">
+      <option value="capitalize" ${c.mode==='capitalize'?'selected':''}>Capitalize → inventory</option>
+      <option value="expense" ${c.mode==='expense'?'selected':''}>Expense → P&L</option></select>
+    <button type="button" class="btn danger small" onclick="puRemoveCost(${i})" title="remove">✕</button>
+    ${c.mode==='expense'?`<div style="grid-column:1/4"><select onchange="puCostSet(${i},'category',this.value)" style="font-size:13px">${EXPENSE_CATEGORIES.map(x=>`<option ${x===c.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div>`:''}</div>`).join('');
+  renderPurchasePreview();
+}
+function puLineSet(i,k,v){_puLines[i][k]=v;if(k==='product_id')renderPurchaseRows();else renderPurchasePreview();}
+function puCostSet(i,k,v){_puCosts[i][k]=v;if(k==='mode')renderPurchaseRows();else renderPurchasePreview();}
+function addPurchaseLine(){_puLines.push({product_id:'',qty:'',exworks:''});renderPurchaseRows();}
+function puRemoveLine(i){_puLines.splice(i,1);if(!_puLines.length)_puLines.push({product_id:'',qty:'',exworks:''});renderPurchaseRows();}
+function addPurchaseCost(){_puCosts.push({label:'',amount:'',mode:'capitalize',category:'Transport & logistics'});renderPurchaseRows();}
+function puRemoveCost(i){_puCosts.splice(i,1);renderPurchaseRows();}
+function purchaseMixedUnits(){const us=[...new Set(_puLines.filter(l=>l.product_id&&(+l.qty)>0).map(l=>productUnit(l.product_id)))];return us.length>1;}
+function computeLanded(lines,costs,basis){
+  const valid=lines.filter(l=>l.product_id&&(+l.qty)>0);
+  const totalExw=valid.reduce((s,l)=>s+(+l.exworks||0),0);
+  const totalQty=valid.reduce((s,l)=>s+(+l.qty||0),0);
+  const capital=costs.filter(c=>c.mode==='capitalize').reduce((s,c)=>s+(+c.amount||0),0);
+  return valid.map(l=>{
+    const w = basis==='value' ? (totalExw>0?(+l.exworks||0)/totalExw:0) : (totalQty>0?(+l.qty||0)/totalQty:0);
+    const alloc=capital*w, landedTotal=(+l.exworks||0)+alloc, landedUnit=(+l.qty)>0?landedTotal/(+l.qty):0;
+    return {product_id:l.product_id,qty:+l.qty,exworks:+l.exworks||0,alloc,landedTotal,landedUnit};
+  });
+}
+function renderPurchasePreview(){
+  const basis=puBasis.value;
+  const warn = basis==='quantity'&&purchaseMixedUnits();
+  const rows=computeLanded(_puLines,_puCosts,basis);
+  const capital=_puCosts.filter(c=>c.mode==='capitalize').reduce((s,c)=>s+(+c.amount||0),0);
+  const expensed=_puCosts.filter(c=>c.mode==='expense').reduce((s,c)=>s+(+c.amount||0),0);
+  if(!rows.length){puPreview.innerHTML='Add at least one product line with a quantity and Ex-Works cost.';return;}
+  puPreview.innerHTML=`${warn?'<div style="color:var(--neg);font-weight:600;margin-bottom:6px">⚠ Products use different units — allocation by quantity isn’t meaningful here. Switch to “By value”.</div>':''}
+    <strong>Landed unit cost preview</strong> — capitalized ${fmt(capital)} spread by ${basis}; expensed ${fmt(expensed)} to P&L.
+    <table style="width:100%;margin-top:6px;font-size:13px"><tr><td class="muted">Product</td><td class="num muted">Qty</td><td class="num muted">Ex-Works</td><td class="num muted">+Allocated</td><td class="num muted">Landed/unit</td></tr>
+    ${rows.map(r=>{const p=products.find(x=>x.id===r.product_id)||{};return `<tr><td>${esc(p.name||'?')}</td><td class="num">${num(r.qty)} ${esc(p.unit||'')}</td><td class="num">${fmt(r.exworks)}</td><td class="num">${fmt(r.alloc)}</td><td class="num"><strong>${fmt(r.landedUnit)}</strong></td></tr>`;}).join('')}</table>`;
+}
+async function savePurchase(){
+  if(!can.editPurchases())return;
+  const basis=puBasis.value;
+  const valid=_puLines.filter(l=>l.product_id&&(+l.qty)>0&&(+l.exworks)>=0);
+  if(!valid.length){toast('Add at least one product line');return;}
+  if(basis==='quantity'&&purchaseMixedUnits()){toast('Products use different units — switch allocation to “By value”.');return;}
+  const id=puId.value||crypto.randomUUID();
+  // remove previously generated movements & expenses for this purchase (on edit)
+  for(const m of movements.filter(x=>x.purchase_id===id&&!x.deleted)){m.deleted=true;await localWrite('movements',m);}
+  for(const e of expenses.filter(x=>x.purchase_id===id&&!x.deleted)){e.deleted=true;await localWrite('expenses',e);}
+  const goodsPaid=puGoodsPaid.value==='true', supplierId=puSupplier.value||null, date=puDate.value||today();
+  const rows=computeLanded(valid,_puCosts,basis);
+  // post each product line as an 'in' movement at landed unit cost
+  for(const r of rows){
+    const m={id:crypto.randomUUID(),product_id:r.product_id,type:'in',qty:r.qty,unit_price:r.landedUnit,
+      date,reference:'Landed purchase',paid:goodsPaid,supplier_id:supplierId,customer_id:null,deleted:false,purchase_id:id};
+    await localWrite('movements',m);
+  }
+  // expensed cost lines → Expenses (cash)
+  const costsOut=[];
+  for(const c of _puCosts){
+    const amt=+c.amount||0;const entry={label:c.label||'',amount:amt,mode:c.mode,category:c.category||'Transport & logistics'};
+    if(c.mode==='expense'&&amt>0){
+      const exId=crypto.randomUUID();
+      const ex={id:exId,org_id:orgId,category:entry.category,description:(c.label||'Purchase cost')+' — landed purchase',
+        amount:amt,date,paid:true,supplier_id:supplierId,reference:'',deleted:false,purchase_id:id};
+      await localWrite('expenses',ex);entry.expense_id=exId;
+    }
+    costsOut.push(entry);
+  }
+  const pu={id,date,supplier_id:supplierId,goods_paid:goodsPaid,basis,
+    lines:valid.map(l=>({product_id:l.product_id,qty:+l.qty,exworks:+l.exworks||0})),costs:costsOut,note:puNote.value.trim(),deleted:false};
+  await localWrite('purchases',pu);
+  await loadLocal();closeModal('purchaseOverlay');renderMovements();renderExpenses();renderDashboard();toast('Landed purchase saved');
+}
+async function deletePurchase(id){
+  if(!can.editPurchases())return;
+  if(!confirm('Delete this landed purchase, its stock-ins and linked expenses?'))return;
+  for(const m of movements.filter(x=>x.purchase_id===id&&!x.deleted)){m.deleted=true;await localWrite('movements',m);}
+  for(const e of expenses.filter(x=>x.purchase_id===id&&!x.deleted)){e.deleted=true;await localWrite('expenses',e);}
+  const pu=await getOne('purchases',id);if(pu){pu.deleted=true;await localWrite('purchases',pu);}
+  await loadLocal();renderMovements();renderExpenses();renderDashboard();
 }
 
 /* ============================================================
@@ -1607,7 +1770,8 @@ async function loadLocal(){const f=x=>x.org_id===orgId;
   products=(await getAll('products')).filter(f);movements=(await getAll('movements')).filter(f);
   suppliers=(await getAll('suppliers')).filter(f);customers=(await getAll('customers')).filter(f);
   expenses=(await getAll('expenses')).filter(f);
-  equity=(await getAll('equity')).filter(f);loans=(await getAll('loans')).filter(f);loanPayments=(await getAll('loan_payments')).filter(f);}
+  equity=(await getAll('equity')).filter(f);loans=(await getAll('loans')).filter(f);loanPayments=(await getAll('loan_payments')).filter(f);
+  purchases=(await getAll('purchases')).filter(f);}
 function enterApp(){
   document.getElementById('auth').style.display='none';
   document.getElementById('app').style.display='block';
