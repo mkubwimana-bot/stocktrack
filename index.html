@@ -601,6 +601,12 @@ function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'
 function today(){return ymd(new Date());}
 function nowISO(){return new Date().toISOString();}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+// collision-proof id: uses crypto.randomUUID when available, else a time+counter+random fallback
+let _idctr=0;
+function uid(){
+  try{ if(typeof crypto!=='undefined'&&crypto.randomUUID)return crypto.randomUUID(); }catch(e){}
+  return 'id-'+Date.now().toString(36)+'-'+(_idctr++).toString(36)+'-'+Math.random().toString(36).slice(2,10);
+}
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600);}
 function closeModal(id){document.getElementById(id).classList.remove('open');}
 
@@ -715,20 +721,22 @@ async function flush(){
 }
 async function pull(){
   if(!CONFIGURED||!navigator.onLine||!orgId)return;
-  const lastKey='lastSync:'+orgId;
-  const last=await getMeta(lastKey)||'1970-01-01T00:00:00Z';
   const pendingIds=new Set((await getAll('outbox')).map(o=>o.id));
-  let maxTs=last;
+  // Per-table cursors: one table being briefly unreadable must never advance
+  // another table's cursor past its rows (that would skip them permanently).
   for(const t of TABLES){
+    const lastKey='lastSync:'+orgId+':'+t;
+    const last=await getMeta(lastKey)||'1970-01-01T00:00:00Z';
     const {data,error}=await sb.from(t).select('*').eq('org_id',orgId).gt('updated_at',last);
-    if(error)return;
+    if(error||!data)continue;                        // skip this table this round; retry next time
+    let maxTs=last;
     for(const row of data){
-      if(pendingIds.has(row.id))continue;          // keep local unsynced edits
+      if(pendingIds.has(row.id))continue;            // keep local unsynced edits
       if(row.deleted){await del(t,row.id);} else {await put(t,row);}
       if(row.updated_at>maxTs)maxTs=row.updated_at;
     }
+    if(maxTs!==last)await setMeta(lastKey,maxTs);
   }
-  await setMeta(lastKey,maxTs);
 }
 let syncTimer=null;
 function scheduleSync(){clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,400);}
@@ -851,7 +859,7 @@ function openProduct(id){
 }
 async function saveProduct(){
   if(!pName.value.trim()){toast('Product name is required');return;}
-  const id=pId.value||crypto.randomUUID();
+  const id=pId.value||uid();
   const code=pSku.value.trim();
   if(code){const dup=products.find(x=>x.id!==id&&!x.deleted&&(x.sku||'').trim()===code);
     if(dup){toast('Code "'+code+'" is already used by '+dup.name);return;}}
@@ -928,7 +936,7 @@ async function saveMovement(){
     if(!unit)unit=mType.value==='out'?(p.sale_price||0):(p.cost_price||0);
   }
   const existing=mId.value?await getOne('movements',mId.value):null;
-  const m={...(existing||{}),id:mId.value||crypto.randomUUID(),product_id:mProduct.value,type:mType.value,
+  const m={...(existing||{}),id:mId.value||uid(),product_id:mProduct.value,type:mType.value,
     qty:mType.value==='adjustment'?qtyRaw:qtyAbs,unit_price:unit,date:mDate.value||today(),
     reference:mRef.value.trim(),paid:mType.value==='adjustment'?true:(mPaid.value==='true'),
     supplier_id:mType.value==='in'?(mParty.value||null):null,
@@ -1090,7 +1098,7 @@ function openContact(kind,id){
 async function saveContact(){
   if(!cName.value.trim()){toast('Name is required');return;}
   const kind=cKind.value, table=kind; // store name === table name
-  const id=cId.value||crypto.randomUUID();
+  const id=cId.value||uid();
   const existing=cId.value?await getOne(table,id):null;
   const c={...(existing||{}),id,name:cName.value.trim(),phone:cPhone.value.trim(),email:cEmail.value.trim(),note:cNote.value.trim(),deleted:false};
   await localWrite(table,c);
@@ -1132,7 +1140,7 @@ function openExpense(id){
 async function saveExpense(){
   const amt=+eAmount.value;if(!amt){toast('Enter an amount');return;}
   const existing=eId.value?await getOne('expenses',eId.value):null;
-  const e={...(existing||{}),id:eId.value||crypto.randomUUID(),category:eCategory.value,description:eDesc.value.trim(),
+  const e={...(existing||{}),id:eId.value||uid(),category:eCategory.value,description:eDesc.value.trim(),
     amount:amt,date:eDate.value||today(),paid:ePaid.value==='true',supplier_id:eVendor.value||null,
     reference:eRef.value.trim(),deleted:false};
   await localWrite('expenses',e);
@@ -1222,7 +1230,7 @@ async function savePurchase(){
   const valid=_puLines.filter(l=>l.product_id&&(+l.qty)>0&&(+l.exworks)>=0);
   if(!valid.length){toast('Add at least one product line');return;}
   if(basis==='quantity'&&purchaseMixedUnits()){toast('Products use different units — switch allocation to “By value”.');return;}
-  const id=puId.value||crypto.randomUUID();
+  const id=puId.value||uid();
   // remove previously generated movements & expenses for this purchase (on edit)
   for(const m of movements.filter(x=>x.purchase_id===id&&!x.deleted)){m.deleted=true;await localWrite('movements',m);}
   for(const e of expenses.filter(x=>x.purchase_id===id&&!x.deleted)){e.deleted=true;await localWrite('expenses',e);}
@@ -1230,7 +1238,7 @@ async function savePurchase(){
   const rows=computeLanded(valid,_puCosts,basis);
   // post each product line as an 'in' movement at landed unit cost
   for(const r of rows){
-    const m={id:crypto.randomUUID(),product_id:r.product_id,type:'in',qty:r.qty,unit_price:r.landedUnit,
+    const m={id:uid(),product_id:r.product_id,type:'in',qty:r.qty,unit_price:r.landedUnit,
       date,reference:'Landed purchase',paid:goodsPaid,supplier_id:supplierId,customer_id:null,deleted:false,purchase_id:id};
     await localWrite('movements',m);
   }
@@ -1239,7 +1247,7 @@ async function savePurchase(){
   for(const c of _puCosts){
     const amt=+c.amount||0;const entry={label:c.label||'',amount:amt,mode:c.mode,category:c.category||'Transport & logistics'};
     if(c.mode==='expense'&&amt>0){
-      const exId=crypto.randomUUID();
+      const exId=uid();
       const ex={id:exId,org_id:orgId,category:entry.category,description:(c.label||'Purchase cost')+' — landed purchase',
         amount:amt,date,paid:true,supplier_id:supplierId,reference:'',deleted:false,purchase_id:id};
       await localWrite('expenses',ex);entry.expense_id=exId;
@@ -1354,7 +1362,7 @@ function openEquity(id){
 async function saveEquity(){
   const amt=+qAmount.value;if(!amt){toast('Enter an amount');return;}
   const existing=qId.value?await getOne('equity',qId.value):null;
-  const e={...(existing||{}),id:qId.value||crypto.randomUUID(),type:qType.value,amount:amt,date:qDate.value||today(),note:qNote.value.trim(),deleted:false};
+  const e={...(existing||{}),id:qId.value||uid(),type:qType.value,amount:amt,date:qDate.value||today(),note:qNote.value.trim(),deleted:false};
   await localWrite('equity',e);await loadLocal();closeModal('equityOverlay');renderFinancing();renderDashboard();
 }
 async function delEquity(id){
@@ -1372,7 +1380,7 @@ async function saveLoan(){
   if(!lLender.value.trim()){toast('Enter the lender');return;}
   if(!(+lPrincipal.value)){toast('Enter the principal');return;}
   const existing=lId.value?await getOne('loans',lId.value):null;
-  const l={...(existing||{}),id:lId.value||crypto.randomUUID(),lender:lLender.value.trim(),principal:+lPrincipal.value||0,
+  const l={...(existing||{}),id:lId.value||uid(),lender:lLender.value.trim(),principal:+lPrincipal.value||0,
     annual_rate:+lRate.value||0,start_date:lStart.value||today(),installments:parseInt(lInstallments.value)||1,
     frequency:lFreq.value,note:lNote.value.trim(),deleted:false};
   await localWrite('loans',l);await loadLocal();closeModal('loanOverlay');renderFinancing();renderDashboard();
@@ -1417,11 +1425,11 @@ async function saveRepayment(){
   if(!principal&&!interest){toast('Enter principal and/or interest');return;}
   const loan=loans.find(x=>x.id===rpLoan.value);
   const existing=rpId.value?await getOne('loan_payments',rpId.value):null;
-  const p={...(existing||{}),id:rpId.value||crypto.randomUUID(),loan_id:rpLoan.value,date:rpDate.value||today(),
+  const p={...(existing||{}),id:rpId.value||uid(),loan_id:rpLoan.value,date:rpDate.value||today(),
     principal,interest,note:rpNote.value.trim(),deleted:false,expense_id:existing?existing.expense_id:null};
   // auto-post interest to a linked 'Loan interest' expense
   if(interest>0){
-    const exId=p.expense_id||crypto.randomUUID();
+    const exId=p.expense_id||uid();
     const ex={id:exId,org_id:orgId,category:LOAN_INTEREST_CAT,description:'Loan interest — '+(loan?loan.lender:''),
       amount:interest,date:p.date,paid:true,supplier_id:null,reference:'',deleted:false};
     await localWrite('expenses',ex);p.expense_id=exId;
