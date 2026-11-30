@@ -236,6 +236,10 @@
         <button class="btn primary" id="addLoanBtn" onclick="openLoan()">+ Add loan</button></div>
       <div class="cards" id="loanCards" style="margin-top:12px"></div>
       <div id="loanList"></div>
+
+      <div class="row" style="margin-top:26px"><h3 class="serif" style="font-size:18px">Opening position</h3>
+        <button class="btn primary" id="editOpeningBtn" onclick="openOpening()">Set up</button></div>
+      <div id="openingView" style="margin-top:12px"></div>
     </section>
 
     <section class="view" id="reports">
@@ -546,6 +550,43 @@
   </div>
 </div>
 
+<!-- Opening position modal -->
+<div class="overlay" id="openingOverlay">
+  <div class="modal" style="max-width:660px">
+    <h3 class="serif">Opening position</h3>
+    <div class="note" style="margin-top:0">Everything already recorded in the app <strong>on or before the go-live date</strong> is included automatically — stock, unpaid sales and purchases, expenses and loans. Enter only your <strong>cash &amp; bank</strong> at that date, and customer or supplier balances that were <strong>never recorded</strong> in the app.</div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="field"><label>Go-live date</label><input type="date" id="opDate" onchange="renderOpeningPreview()"></div>
+      <div class="field"><label>Cash &amp; bank at that date</label><input type="number" step="any" id="opCash" oninput="renderOpeningPreview()"></div>
+    </div>
+    <div style="font-weight:600;font-size:13px;color:var(--muted)">CUSTOMERS WHO OWED YOU — not recorded in the app</div>
+    <div id="opRecRows"></div>
+    <button type="button" class="btn ghost small" onclick="opAdd('rec')">+ Add customer balance</button>
+    <div style="margin-top:14px;font-weight:600;font-size:13px;color:var(--muted)">SUPPLIERS YOU OWED — not recorded in the app</div>
+    <div id="opPayRows"></div>
+    <button type="button" class="btn ghost small" onclick="opAdd('pay')">+ Add supplier balance</button>
+    <div id="opPreview" style="margin-top:14px"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('openingOverlay')">Cancel</button>
+      <button class="btn primary" onclick="saveOpening()">Save opening position</button>
+    </div>
+  </div>
+</div>
+
+<!-- Paid-date modal -->
+<div class="overlay" id="paidOverlay">
+  <div class="modal">
+    <h3 class="serif">Mark as paid</h3>
+    <input type="hidden" id="pdKind"><input type="hidden" id="pdId"><input type="hidden" id="pdSince">
+    <div class="section-sub" id="pdText"></div>
+    <div class="field"><label>Date paid</label><input type="date" id="pdDate"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal('paidOverlay')">Cancel</button>
+      <button class="btn primary" onclick="confirmPaid()">Confirm</button>
+    </div>
+  </div>
+</div>
+
 <!-- Scanner modal -->
 <div class="overlay" id="scanOverlay">
   <div class="modal">
@@ -572,11 +613,11 @@ const CONFIGURED = !SUPABASE_URL.includes('PASTE_');
 const sb = CONFIGURED ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON) : null;
 
 /* ---------- Local cache (IndexedDB) for offline-first ---------- */
-const DB_NAME='stocktrack', DB_VER=5;
+const DB_NAME='stocktrack', DB_VER=6;
 let db;
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,DB_VER);
   r.onupgradeneeded=e=>{const d=e.target.result;
-    ['products','movements','suppliers','customers','expenses','equity','loans','loan_payments','purchases'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id'});});
+    ['products','movements','suppliers','customers','expenses','equity','loans','loan_payments','purchases','opening_position'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id'});});
     if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'k'});
     if(!d.objectStoreNames.contains('outbox'))d.createObjectStore('outbox',{keyPath:'key'});};
   r.onsuccess=e=>{db=e.target.result;res()};r.onerror=e=>rej(e);});}
@@ -592,13 +633,13 @@ function setMeta(k,v){return put('meta',{k,v});}
 
 /* ---------- State ---------- */
 let session=null, orgId=null, role='staff', org={name:'StockTrack',currency:'RWF',costing:'standard'}, orgs=[];
-let products=[], movements=[], suppliers=[], customers=[], expenses=[], equity=[], loans=[], loanPayments=[], purchases=[];
+let products=[], movements=[], suppliers=[], customers=[], expenses=[], equity=[], loans=[], loanPayments=[], purchases=[], openingRows=[];
 let signupMode=false, syncing=false;
 
 const EXPENSE_CATEGORIES=['Rent & premises','Salaries & wages','Utilities','Transport & logistics','Communication','Office supplies & packaging','Repairs & maintenance','Professional fees','Bank & mobile-money charges','Taxes, licenses & permits','Marketing & advertising','Insurance','Loan interest','Other / miscellaneous'];
 const LOAN_INTEREST_CAT='Loan interest';
 
-const TABLES=['suppliers','customers','products','movements','expenses','equity','loans','loan_payments','purchases'];
+const TABLES=['suppliers','customers','products','movements','expenses','equity','loans','loan_payments','purchases','opening_position'];
 const can = {
   editProducts: ()=>['owner','manager'].includes(role),
   editContacts: ()=>['owner','manager'].includes(role),
@@ -905,6 +946,43 @@ function unitCost(p,upto){
   if(!upto)return e.avg;
   let a=e.openAvg;for(const pt of e.points){if(pt.date<=upto)a=pt.avg;else break;}return a;
 }
+/* ---------- As-at-date positions (shared by opening position, balance sheet, cash flow) ---------- */
+function openingRow(){return openingRows.find(r=>!r.deleted)||null;}
+function mvVal(m){return Math.abs(Number(m.qty)||0)*(Number(m.unit_price)||0);}
+// date the cash actually moved (null while still on credit)
+function cashDate(x){return x.paid===false?null:(x.paid_date||x.date);}
+// was this item recorded by T but not yet paid at T?
+function unpaidAt(x,T){return x.date<=T&&(x.paid===false||(!!x.paid_date&&x.paid_date>T));}
+function lineUnpaidAt(l,T){return !l.paid||(!!l.paid_date&&l.paid_date>T);}
+function receivablesAt(T){
+  let s=movements.filter(m=>!m.deleted&&m.type==='out'&&unpaidAt(m,T)).reduce((a,m)=>a+mvVal(m),0);
+  const op=openingRow();
+  if(op&&op.golive_date<=T)s+=(op.receivables||[]).filter(l=>lineUnpaidAt(l,T)).reduce((a,l)=>a+(+l.amount||0),0);
+  return s;
+}
+function payablesAt(T){
+  let s=movements.filter(m=>!m.deleted&&m.type==='in'&&unpaidAt(m,T)).reduce((a,m)=>a+mvVal(m),0)
+       +expenses.filter(e=>!e.deleted&&unpaidAt(e,T)).reduce((a,e)=>a+(+e.amount||0),0);
+  const op=openingRow();
+  if(op&&op.golive_date<=T)s+=(op.payables||[]).filter(l=>lineUnpaidAt(l,T)).reduce((a,l)=>a+(+l.amount||0),0);
+  return s;
+}
+function loansOutstandingAt(T){
+  return loans.filter(l=>!l.deleted&&l.start_date<=T).reduce((s,l)=>s+(+l.principal||0)
+    -loanPayments.filter(p=>!p.deleted&&p.loan_id===l.id&&p.date<=T).reduce((a,p)=>a+(+p.principal||0),0),0);
+}
+// opening statement of financial position at go-live; capital is the balancing figure
+function computeOpening(D,cash,recLines,payLines){
+  cash=+cash||0;
+  const inv=inventoryValue(D);
+  const recApp=movements.filter(m=>!m.deleted&&m.type==='out'&&unpaidAt(m,D)).reduce((a,m)=>a+mvVal(m),0);
+  const payApp=movements.filter(m=>!m.deleted&&m.type==='in'&&unpaidAt(m,D)).reduce((a,m)=>a+mvVal(m),0)
+              +expenses.filter(e=>!e.deleted&&unpaidAt(e,D)).reduce((a,e)=>a+(+e.amount||0),0);
+  const recMan=(recLines||[]).reduce((a,l)=>a+(+l.amount||0),0), payMan=(payLines||[]).reduce((a,l)=>a+(+l.amount||0),0);
+  const loan=loansOutstandingAt(D), rec=recApp+recMan, pay=payApp+payMan;
+  return {D,cash,inv,recApp,recMan,rec,payApp,payMan,pay,loan,assets:cash+inv+rec,liabs:pay+loan,capital:cash+inv+rec-pay-loan};
+}
+function openingPosition(){const op=openingRow();return op?computeOpening(op.golive_date,op.cash,op.receivables,op.payables):null;}
 // unit cost attached to a specific sale/adjustment (the average at the time it happened) → COGS
 function moveCost(m,p){
   if(org.costing!=='average')return Number(p&&p.cost_price)||0;
@@ -1102,6 +1180,7 @@ async function saveMovement(){
     reference:mRef.value.trim(),paid:mType.value==='adjustment'?true:(mPaid.value==='true'),
     supplier_id:mType.value==='in'?(mParty.value||null):null,
     customer_id:mType.value==='out'?(mParty.value||null):null,deleted:false};
+  m.paid_date=settledDate(existing,m.paid);
   await localWrite('movements',m);
   // optional: update the product's master cost & sale price on a new purchase
   if(mType.value==='in'&&!mId.value&&document.getElementById('mUpdatePrice').checked){
@@ -1178,8 +1257,42 @@ async function delMovement(id){
 }
 async function setPaid(id){
   if(!can.delete()){toast('Only owners and managers can change payment status.');return;}
-  const m=await getOne('movements',id);if(!m)return;m.paid=true;await localWrite('movements',m);
-  await loadLocal();renderMovements();renderDashboard();toast('Marked as paid');
+  openPaid('movements',id);
+}
+// paid_date to store when saving: null = paid on its own date; today when a credit item is settled via edit
+function settledDate(existing,isPaid){
+  if(!isPaid)return null;
+  if(existing&&existing.paid===false)return today();
+  return existing?(existing.paid_date||null):null;
+}
+/* ---------- "Mark paid" with the actual payment date ---------- */
+function openPaid(kind,id){
+  const rec = kind==='movements'?movements.find(x=>x.id===id)
+            : kind==='expenses'?expenses.find(x=>x.id===id)
+            : ((openingRow()||{})[kind==='openrec'?'receivables':'payables']||[]).find(l=>l.id===id);
+  if(!rec)return;
+  pdKind.value=kind;pdId.value=id;
+  const amt = kind==='movements'?mvVal(rec):(+rec.amount||0);
+  const since = kind.startsWith('open')?(openingRow()||{}).golive_date:rec.date;
+  pdSince.value=since||'';
+  pdText.textContent=`Amount ${fmt(amt)}${since?' · recorded '+since:''}. When was it actually paid?`;
+  pdDate.value=today();
+  document.getElementById('paidOverlay').classList.add('open');
+}
+async function confirmPaid(){
+  const kind=pdKind.value,id=pdId.value,d=pdDate.value;
+  if(!d){toast('Choose the payment date');return;}
+  if(pdSince.value&&(kind.startsWith('open')?d<=pdSince.value:d<pdSince.value)){toast(kind.startsWith('open')?'Settlement must be after the go-live date ('+pdSince.value+')':'Payment date cannot be before '+pdSince.value);return;}
+  if(kind==='movements'||kind==='expenses'){
+    const r=await getOne(kind,id);if(!r)return;
+    r.paid=true;r.paid_date=(d===r.date)?null:d;await localWrite(kind,r);
+  }else{
+    const op=await getOne('opening_position',(openingRow()||{}).id);if(!op)return;
+    const arr=op[kind==='openrec'?'receivables':'payables']||[];
+    const l=arr.find(x=>x.id===id);if(!l)return;l.paid=true;l.paid_date=d;
+    await localWrite('opening_position',op);
+  }
+  closeModal('paidOverlay');await loadLocal();renderAll();toast('Marked as paid');
 }
 
 /* ---------- Barcode scanning ---------- */
@@ -1230,8 +1343,10 @@ function scanToSell(){
 function contactBalance(kind,id){
   const type=kind==='customers'?'out':'in';
   const key=kind==='customers'?'customer_id':'supplier_id';
+  const op=openingRow(), lines=op?(kind==='customers'?op.receivables:op.payables)||[]:[];
   return movements.filter(m=>!m.deleted&&m.type===type&&m[key]===id&&m.paid===false)
-    .reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0);
+    .reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0)
+    +lines.filter(l=>l.contact_id===id&&!l.paid).reduce((s,l)=>s+(+l.amount||0),0);
 }
 function contactTotal(kind,id){
   const type=kind==='customers'?'out':'in';
@@ -1314,6 +1429,7 @@ async function saveExpense(){
   const e={...(existing||{}),id:eId.value||uid(),category:eCategory.value,description:eDesc.value.trim(),
     amount:amt,date:eDate.value||today(),paid:ePaid.value==='true',supplier_id:eVendor.value||null,
     reference:eRef.value.trim(),deleted:false};
+  e.paid_date=settledDate(existing,e.paid);
   await localWrite('expenses',e);
   await loadLocal();closeModal('expenseOverlay');renderExpenses();renderDashboard();
 }
@@ -1325,8 +1441,7 @@ async function delExpense(id){
 }
 async function payExpense(id){
   if(!can.editExpenses()){toast('Only owners and managers can change payment status.');return;}
-  const e=await getOne('expenses',id);if(!e)return;e.paid=true;await localWrite('expenses',e);
-  await loadLocal();renderExpenses();renderDashboard();toast('Marked as paid');
+  openPaid('expenses',id);
 }
 
 /* ============================================================
@@ -1483,6 +1598,7 @@ function amortSchedule(loan){
 }
 function renderFinancing(){
   if(!can.seeFinancing())return;
+  renderOpening();
   // --- equity ---
   const et=equityTotals(), re=retainedEarnings();
   document.getElementById('equityCards').innerHTML=`
@@ -1620,6 +1736,76 @@ async function delRepayment(id){
   await loadLocal();renderFinancing();renderExpenses();renderDashboard();
 }
 
+
+/* ============================================================
+   OPENING POSITION (go-live) — phase 1 of financial statements
+   ============================================================ */
+let _opRec=[], _opPay=[];
+function opContactName(kind,id){const c=(kind==='rec'?customers:suppliers).find(x=>x.id===id);return c?c.name:'(removed)';}
+function openingTableHTML(o){
+  const row=(l,v,b)=>`<tr${b?' style="font-weight:700;background:#faf7f0"':''}><td>${l}</td><td class="num">${fmt(v)}</td></tr>`;
+  return `<div class="table-wrap"><table><tbody>
+    <tr><th colspan="2">Assets</th></tr>
+    ${row('Cash &amp; bank',o.cash)}${row('Inventory (stock in the app at go-live)',o.inv)}
+    ${row('Receivables'+(o.recMan?` <span class="muted">— app ${fmt(o.recApp)} + entered ${fmt(o.recMan)}</span>`:''),o.rec)}
+    ${row('Total assets',o.assets,1)}
+    <tr><th colspan="2">Liabilities</th></tr>
+    ${row('Payables'+(o.payMan?` <span class="muted">— app ${fmt(o.payApp)} + entered ${fmt(o.payMan)}</span>`:''),o.pay)}
+    ${row('Bank loans outstanding',o.loan)}${row('Total liabilities',o.liabs,1)}
+    <tr style="font-weight:700"><td>Opening capital <span class="muted" style="font-weight:400">(balancing figure = assets − liabilities)</span></td><td class="num ${o.capital>=0?'pos':'neg'}">${fmt(o.capital)}</td></tr>
+  </tbody></table></div>`;
+}
+function renderOpening(){
+  const el=document.getElementById('openingView');if(!el)return;
+  const op=openingRow();
+  editOpeningBtn.textContent=op?'Edit':'Set up';
+  if(!op){el.innerHTML='<div class="table-wrap"><div class="empty">Not set up yet. The opening position is the starting point for the balance sheet: choose a go-live date (a clean month-end is best) and enter your cash &amp; bank at that date.</div></div>';return;}
+  const o=openingPosition();
+  const lines=(kind,arr)=>arr.length?`<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>${kind==='rec'?'Customer':'Supplier'} (entered)</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>
+    ${arr.map(l=>`<tr><td>${esc(opContactName(kind,l.contact_id))}</td><td class="num">${fmt(l.amount)}</td>
+      <td>${l.paid?`<span class="pill in">settled ${l.paid_date||''}</span>`:`<span class="pill out">outstanding</span> <a style="cursor:pointer;color:var(--green);font-weight:600;font-size:12px" onclick="openPaid('${kind==='rec'?'openrec':'openpay'}','${l.id}')">mark settled</a>`}</td></tr>`).join('')}</tbody></table></div>`:'';
+  el.innerHTML=`<div class="section-sub" style="margin-bottom:8px">Go-live date <strong>${op.golive_date}</strong></div>`+openingTableHTML(o)
+    +lines('rec',op.receivables||[])+lines('pay',op.payables||[]);
+}
+function opRowsHTML(kind){
+  const arr=kind==='rec'?_opRec:_opPay, list=(kind==='rec'?customers:suppliers).filter(c=>!c.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  return arr.map((l,i)=>`<div class="grid2" style="grid-template-columns:1fr 130px 28px;gap:6px;margin-bottom:6px;align-items:center">
+    <select onchange="opSet('${kind}',${i},'contact_id',this.value)" ${l.paid?'disabled':''}><option value="">— select ${kind==='rec'?'customer':'supplier'} —</option>${list.map(c=>`<option value="${c.id}" ${c.id===l.contact_id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+    <input type="number" step="any" placeholder="amount" value="${l.amount}" oninput="opSet('${kind}',${i},'amount',this.value)" ${l.paid?'disabled':''}>
+    ${l.paid?'<span class="muted" title="settled">✓</span>':`<button type="button" class="btn danger small" onclick="opRemove('${kind}',${i})">✕</button>`}</div>`).join('');
+}
+function renderOpeningRows(){opRecRows.innerHTML=opRowsHTML('rec');opPayRows.innerHTML=opRowsHTML('pay');renderOpeningPreview();}
+function opAdd(kind){(kind==='rec'?_opRec:_opPay).push({id:uid(),contact_id:'',amount:'',paid:false,paid_date:null});renderOpeningRows();}
+function opRemove(kind,i){(kind==='rec'?_opRec:_opPay).splice(i,1);renderOpeningRows();}
+function opSet(kind,i,k,v){(kind==='rec'?_opRec:_opPay)[i][k]=v;renderOpeningPreview();}
+function renderOpeningPreview(){
+  if(!opDate.value){opPreview.innerHTML='<div class="muted">Choose the go-live date to see the opening position.</div>';return;}
+  opPreview.innerHTML='<div style="font-weight:600;font-size:13px;color:var(--muted);margin-bottom:6px">PREVIEW — OPENING POSITION AT '+opDate.value+'</div>'
+    +openingTableHTML(computeOpening(opDate.value,opCash.value,_opRec,_opPay));
+}
+function openOpening(){
+  if(!can.editFinancing()){toast('Only owners and managers can set the opening position.');return;}
+  if(!customers.length&&!suppliers.length){/* fine: lines are optional */}
+  const op=openingRow();
+  opDate.value=op?op.golive_date:'';opCash.value=op?op.cash:'';
+  _opRec=op?(op.receivables||[]).map(l=>({...l})):[];_opPay=op?(op.payables||[]).map(l=>({...l})):[];
+  renderOpeningRows();
+  document.getElementById('openingOverlay').classList.add('open');
+}
+async function saveOpening(){
+  const D=opDate.value;if(!D){toast('Choose the go-live date');return;}
+  if(opCash.value===''||isNaN(+opCash.value)){toast('Enter the cash & bank balance (0 if none)');return;}
+  const clean=arr=>arr.filter(l=>l.contact_id||(+l.amount));
+  const rec=clean(_opRec), pay=clean(_opPay);
+  if([...rec,...pay].some(l=>!l.contact_id||!(+l.amount>0))){toast('Each balance needs a customer/supplier and an amount above 0');return;}
+  if([...rec,...pay].some(l=>l.paid&&l.paid_date&&l.paid_date<=D)){toast('A settled balance has a payment date on/before the go-live date — move the go-live date earlier');return;}
+  const existing=await getOne('opening_position',orgId);
+  const row={...(existing||{}),id:orgId,golive_date:D,cash:+opCash.value||0,
+    receivables:rec.map(l=>({id:l.id,contact_id:l.contact_id,amount:+l.amount,paid:!!l.paid,paid_date:l.paid_date||null})),
+    payables:pay.map(l=>({id:l.id,contact_id:l.contact_id,amount:+l.amount,paid:!!l.paid,paid_date:l.paid_date||null})),deleted:false};
+  await localWrite('opening_position',row);
+  await loadLocal();closeModal('openingOverlay');renderFinancing();renderContacts();renderDashboard();toast('Opening position saved');
+}
 /* ============================================================
    REPORTS
    ============================================================ */
@@ -1699,40 +1885,49 @@ function renderPnL(f,t){
 
 /* ---------- Cash flow ---------- */
 function renderCashFlow(f,t){
-  const inP=m=>!m.deleted&&m.date>=f&&m.date<=t;
-  const val=m=>Math.abs(m.qty)*m.unit_price;
-  const sales=movements.filter(m=>m.type==='out'&&inP(m)),purch=movements.filter(m=>m.type==='in'&&inP(m));
-  const exp=expenses.filter(e=>!e.deleted&&e.date>=f&&e.date<=t);
-  const eval_=e=>Number(e.amount)||0;
-  const inflow=sales.filter(m=>m.paid!==false).reduce((s,m)=>s+val(m),0);
-  const outPurch=purch.filter(m=>m.paid!==false).reduce((s,m)=>s+val(m),0);
-  const outExp=exp.filter(e=>e.paid!==false).reduce((s,e)=>s+eval_(e),0);
+  const inPd=d=>!!d&&d>=f&&d<=t;
+  const val=m=>Math.abs(m.qty)*m.unit_price, eval_=e=>Number(e.amount)||0;
+  const live=movements.filter(m=>!m.deleted), liveExp=expenses.filter(e=>!e.deleted);
+  // operating cash is counted on the date it ACTUALLY moved (payment date for credit items settled later)
+  const salesCash=live.filter(m=>m.type==='out'&&inPd(cashDate(m)));
+  const purchCash=live.filter(m=>m.type==='in'&&inPd(cashDate(m)));
+  const expCash=liveExp.filter(e=>inPd(cashDate(e)));
+  const opRow=openingRow();
+  const recSettled=opRow?(opRow.receivables||[]).filter(l=>l.paid&&inPd(l.paid_date)):[];
+  const paySettled=opRow?(opRow.payables||[]).filter(l=>l.paid&&inPd(l.paid_date)):[];
+  const openIn=recSettled.reduce((s,l)=>s+(+l.amount||0),0), openOut=paySettled.reduce((s,l)=>s+(+l.amount||0),0);
+  const inflow=salesCash.reduce((s,m)=>s+val(m),0)+openIn;
+  const outPurch=purchCash.reduce((s,m)=>s+val(m),0)+openOut;
+  const outExp=expCash.reduce((s,e)=>s+eval_(e),0);
   const outflow=outPurch+outExp;
-  const creditSales=sales.filter(m=>m.paid===false).reduce((s,m)=>s+val(m),0);
-  const creditPurch=purch.filter(m=>m.paid===false).reduce((s,m)=>s+val(m),0);
-  const creditExp=exp.filter(e=>e.paid===false).reduce((s,e)=>s+eval_(e),0);
+  // recorded in the period but still unpaid at its end
+  const creditSales=live.filter(m=>m.type==='out'&&m.date>=f&&unpaidAt(m,t)).reduce((s,m)=>s+val(m),0);
+  const creditPurch=live.filter(m=>m.type==='in'&&m.date>=f&&unpaidAt(m,t)).reduce((s,m)=>s+val(m),0);
+  const creditExp=liveExp.filter(e=>e.date>=f&&unpaidAt(e,t)).reduce((s,e)=>s+eval_(e),0);
   const opNet=inflow-outflow;
   // --- financing cash flows ---
-  const inPd=d=>d>=f&&d<=t;
   const capIn=equity.filter(e=>!e.deleted&&e.type==='contribution'&&inPd(e.date)).reduce((s,e)=>s+(Number(e.amount)||0),0);
   const drawOut=equity.filter(e=>!e.deleted&&e.type==='drawing'&&inPd(e.date)).reduce((s,e)=>s+(Number(e.amount)||0),0);
   const loanIn=loans.filter(l=>!l.deleted&&inPd(l.start_date)).reduce((s,l)=>s+(Number(l.principal)||0),0);
-  const principalOut=loanPayments.filter(p=>!p.deleted&&inPd(p.date)).reduce((s,p)=>s+(Number(p.principal)||0),0); // interest excluded (sits in operating)
+  const principalOut=loanPayments.filter(p=>!p.deleted&&inPd(p.date)).reduce((s,p)=>s+(Number(p.principal)||0),0); // interest sits in operating
   const finIn=capIn+loanIn, finOut=drawOut+principalOut, finNet=finIn-finOut;
   const totalNet=opNet+finNet;
   const months=monthList(f,t).map(mo=>{
-    const ci=sales.filter(m=>m.paid!==false&&m.date.slice(0,7)===mo).reduce((s,m)=>s+val(m),0)
-      +equity.filter(e=>!e.deleted&&e.type==='contribution'&&inPd(e.date)&&e.date.slice(0,7)===mo).reduce((s,e)=>s+(Number(e.amount)||0),0)
-      +loans.filter(l=>!l.deleted&&inPd(l.start_date)&&l.start_date.slice(0,7)===mo).reduce((s,l)=>s+(Number(l.principal)||0),0);
-    const co=purch.filter(m=>m.paid!==false&&m.date.slice(0,7)===mo).reduce((s,m)=>s+val(m),0)
-      +exp.filter(e=>e.paid!==false&&e.date.slice(0,7)===mo).reduce((s,e)=>s+eval_(e),0)
-      +equity.filter(e=>!e.deleted&&e.type==='drawing'&&inPd(e.date)&&e.date.slice(0,7)===mo).reduce((s,e)=>s+(Number(e.amount)||0),0)
-      +loanPayments.filter(p=>!p.deleted&&inPd(p.date)&&p.date.slice(0,7)===mo).reduce((s,p)=>s+(Number(p.principal)||0),0);
+    const m7=d=>!!d&&d.slice(0,7)===mo;
+    const ci=salesCash.filter(m=>m7(cashDate(m))).reduce((s,m)=>s+val(m),0)
+      +recSettled.filter(l=>m7(l.paid_date)).reduce((s,l)=>s+(+l.amount||0),0)
+      +equity.filter(e=>!e.deleted&&e.type==='contribution'&&inPd(e.date)&&m7(e.date)).reduce((s,e)=>s+(Number(e.amount)||0),0)
+      +loans.filter(l=>!l.deleted&&inPd(l.start_date)&&m7(l.start_date)).reduce((s,l)=>s+(Number(l.principal)||0),0);
+    const co=purchCash.filter(m=>m7(cashDate(m))).reduce((s,m)=>s+val(m),0)
+      +paySettled.filter(l=>m7(l.paid_date)).reduce((s,l)=>s+(+l.amount||0),0)
+      +expCash.filter(e=>m7(cashDate(e))).reduce((s,e)=>s+eval_(e),0)
+      +equity.filter(e=>!e.deleted&&e.type==='drawing'&&inPd(e.date)&&m7(e.date)).reduce((s,e)=>s+(Number(e.amount)||0),0)
+      +loanPayments.filter(p=>!p.deleted&&inPd(p.date)&&m7(p.date)).reduce((s,p)=>s+(Number(p.principal)||0),0);
     return {mo,ci,co,net:ci-co};});
   const totIn=inflow+finIn, totOut=outflow+finOut;
   reportBody.innerHTML=reportTitle('Cash Flow',`${f} to ${t}`)+`
     <div class="cards" style="margin-top:18px">
-      <div class="card"><div class="label">Operating in</div><div class="value small pos">${fmt(inflow)}</div><div class="sub">paid sales</div></div>
+      <div class="card"><div class="label">Operating in</div><div class="value small pos">${fmt(inflow)}</div><div class="sub">sales cash received${openIn?' · incl. opening balances '+fmt(openIn):''}</div></div>
       <div class="card"><div class="label">Operating out</div><div class="value small neg">${fmt(outflow)}</div><div class="sub">purchases ${fmt(outPurch)} · expenses ${fmt(outExp)}</div></div>
       <div class="card"><div class="label">Operating net</div><div class="value small ${opNet>=0?'pos':'neg'}">${fmt(opNet)}</div></div>
       <div class="card"><div class="label">Financing in</div><div class="value small pos">${fmt(finIn)}</div><div class="sub">capital ${fmt(capIn)} · loans ${fmt(loanIn)}</div></div>
@@ -1744,7 +1939,7 @@ function renderCashFlow(f,t){
     <div class="table-wrap"><table><thead><tr><th>Month</th><th class="num">Cash in</th><th class="num">Cash out</th><th class="num">Net</th></tr></thead>
       <tbody>${months.map(r=>`<tr><td>${r.mo}</td><td class="num pos">${fmt(r.ci)}</td><td class="num neg">${fmt(r.co)}</td><td class="num ${r.net>=0?'pos':'neg'}">${fmt(r.net)}</td></tr>`).join('')}</tbody>
       <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td class="num">${fmt(totIn)}</td><td class="num">${fmt(totOut)}</td><td class="num ${totalNet>=0?'pos':'neg'}">${fmt(totalNet)}</td></tr></tfoot></table></div>
-    <div class="note">Cash in/out include operating (sales, purchases, expenses) and financing (capital, drawings, loan drawdowns and principal repayments). Loan <strong>interest</strong> sits in operating expenses, so only loan <strong>principal</strong> appears under financing — no double count. Cash is counted on a transaction's date when marked <strong>Paid</strong>; credit items are excluded until paid.</div>`;
+    <div class="note">Cash in/out include operating (sales, purchases, expenses) and financing (capital, drawings, loan drawdowns and principal repayments). Loan <strong>interest</strong> sits in operating expenses, so only loan <strong>principal</strong> appears under financing — no double count. Cash is counted on the date it <strong>actually moved</strong> — for a credit item settled later, its payment date. Items still on credit are excluded until paid.</div>`;
   let csv=`${org.name} - Cash Flow,${f} to ${t}\n\nMetric,Amount (${org.currency})\n`;
   csv+=`Operating in (paid sales),${inflow}\nOperating out,${outflow}\n  purchases,${outPurch}\n  expenses,${outExp}\nOperating net,${opNet}\n`;
   csv+=`Financing in,${finIn}\n  capital,${capIn}\n  loan drawdowns,${loanIn}\nFinancing out,${finOut}\n  drawings,${drawOut}\n  loan principal,${principalOut}\nFinancing net,${finNet}\n`;
@@ -1957,7 +2152,8 @@ async function loadLocal(){const f=x=>x.org_id===orgId&&!x.deleted; // soft-dele
   suppliers=(await getAll('suppliers')).filter(f);customers=(await getAll('customers')).filter(f);
   expenses=(await getAll('expenses')).filter(f);
   equity=(await getAll('equity')).filter(f);loans=(await getAll('loans')).filter(f);loanPayments=(await getAll('loan_payments')).filter(f);
-  purchases=(await getAll('purchases')).filter(f);}
+  purchases=(await getAll('purchases')).filter(f);
+  openingRows=(await getAll('opening_position')).filter(f);}
 function enterApp(){
   document.getElementById('auth').style.display='none';
   document.getElementById('app').style.display='block';
