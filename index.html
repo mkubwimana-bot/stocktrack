@@ -187,6 +187,7 @@
           <button class="btn primary" onclick="openMovement(null,'out')">Record sales</button>
           <button class="btn ghost" onclick="openMovement(null,'in')">Increase stock (purchases)</button>
           <button class="btn accent" id="landedBtn" onclick="openPurchase()">Landed purchase</button>
+          <button class="btn ghost" id="batchesBtn" onclick="document.getElementById('purchaseList').scrollIntoView({behavior:'smooth'})">Landed batches</button>
           <button class="btn ghost" onclick="openMovement(null,'adjustment')">Stock adjustment</button>
           <button class="btn ghost" onclick="scanToSell()">⌖ Scan to sell</button>
         </div></div>
@@ -1144,6 +1145,7 @@ function openMovement(id, presetType){
   if(id){
     if(!can.delete()){toast('Only owners and managers can edit movements.');return;}
     const m=movements.find(x=>x.id===id);if(!m){toast('Movement not found');return;}
+    if(m.purchase_id&&purchases.some(p=>p.id===m.purchase_id&&!p.deleted))return openPurchase(m.purchase_id);
     document.getElementById('mTypeField').style.display='';
     mBasis.value='unit';
     mTitle.textContent=m.type==='out'?'Edit sale':m.type==='in'?'Edit purchase':'Edit adjustment';
@@ -1230,7 +1232,7 @@ function renderMovements(){
       <td class="num">${num(m.qty)}</td><td class="num">${num(m.unit_price)}</td><td class="num">${fmt(Math.abs(m.qty)*m.unit_price)}</td>
       <td>${m.type==='adjustment'?'':(credit?`<span class="pill out">credit</span>${can.delete()?` <a style="cursor:pointer;color:var(--green);font-weight:600;font-size:12px" onclick="setPaid('${m.id}')">mark paid</a>`:''}`:'<span class="pill in">paid</span>')}</td>
       <td class="muted">${esc(m.reference||'')}</td>
-      ${can.delete()?`<td class="num"><button class="btn ghost small" onclick="openMovement('${m.id}')">Edit</button> <button class="btn danger small" onclick="delMovement('${m.id}')">✕</button></td>`:''}</tr>`;}).join('')}</tbody></table></div>`
+      ${can.delete()?(m.purchase_id?`<td class="num"><button class="btn ghost small" onclick="openPurchase('${m.purchase_id}')" title="Part of a landed batch — opens the batch">Edit batch</button></td>`:`<td class="num"><button class="btn ghost small" onclick="openMovement('${m.id}')">Edit</button> <button class="btn danger small" onclick="delMovement('${m.id}')">✕</button></td>`):''}</tr>`;}).join('')}</tbody></table></div>`
     :'<div class="table-wrap"><div class="empty">No movements for this filter.</div></div>';
   movTable.innerHTML=summary+table;
   renderPurchasesList();
@@ -1247,7 +1249,7 @@ function renderPurchasesList(){
       return `<tr><td>${pu.date}</td><td class="muted">${esc(s?s.name:'—')}</td><td class="num">${(pu.lines||[]).length}</td>
         <td class="num">${fmt(exw)}</td><td class="num">${fmt(cap)}</td><td class="num">${fmt(exw+cap)}</td>
         <td class="muted">${pu.basis==='quantity'?'quantity':'value'}</td>
-        ${can.editPurchases()?`<td class="num"><button class="btn ghost small" onclick="openPurchase('${pu.id}')">Edit</button> <button class="btn danger small" onclick="deletePurchase('${pu.id}')">✕</button></td>`:''}</tr>`;}).join('')}</tbody></table></div>`;
+        ${can.editPurchases()?`<td class="num"><button class="btn ghost small" onclick="showBatchHistory('${pu.id}')">Log</button> <button class="btn ghost small" onclick="openPurchase('${pu.id}')">Edit</button> <button class="btn danger small" onclick="deletePurchase('${pu.id}')">✕</button></td>`:''}</tr>`;}).join('')}</tbody></table></div>`;
 }
 async function delMovement(id){
   if(!can.delete()){toast('Only owners and managers can delete.');return;}
@@ -1285,7 +1287,9 @@ async function confirmPaid(){
   if(pdSince.value&&(kind.startsWith('open')?d<=pdSince.value:d<pdSince.value)){toast(kind.startsWith('open')?'Settlement must be after the go-live date ('+pdSince.value+')':'Payment date cannot be before '+pdSince.value);return;}
   if(kind==='movements'||kind==='expenses'){
     const r=await getOne(kind,id);if(!r)return;
-    r.paid=true;r.paid_date=(d===r.date)?null:d;await localWrite(kind,r);
+    // a line of a landed batch: the goods are one invoice, so settle every line of the batch together
+    const group=(kind==='movements'&&r.purchase_id)?batchMovements(r.purchase_id).filter(x=>x.paid===false):[r];
+    for(const g of group){const x=await getOne(kind,g.id)||g;x.paid=true;x.paid_date=(d===x.date)?null:d;await localWrite(kind,x);}
   }else{
     const op=await getOne('opening_position',(openingRow()||{}).id);if(!op)return;
     const arr=op[kind==='openrec'?'receivables':'payables']||[];
@@ -1454,10 +1458,12 @@ function purchaseProductOptions(sel){return '<option value="">— select product
 function openPurchase(id){
   if(!can.editPurchases()){toast('Only owners and managers can record purchases.');return;}
   puSupplier.innerHTML='<option value="">— none —</option>'+suppliers.filter(s=>!s.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
-  if(id){const pu=purchases.find(x=>x.id===id);if(!pu)return;purchaseTitle.textContent='Edit landed purchase';puId.value=pu.id;
+  if(id){const pu=purchases.find(x=>x.id===id);if(!pu)return;
+    const prob=batchLinkProblem(pu);if(prob){alert(prob);return;}
+    _puOrigPaid=pu.goods_paid!==false;purchaseTitle.textContent='Edit landed purchase';puId.value=pu.id;
     puDate.value=pu.date;puSupplier.value=pu.supplier_id||'';puGoodsPaid.value=String(pu.goods_paid!==false);puBasis.value=pu.basis||'value';puNote.value=pu.note||'';
     _puLines=(pu.lines||[]).map(l=>({...l}));_puCosts=(pu.costs||[]).map(c=>({label:c.label,amount:c.amount,mode:c.mode,category:c.category||'Transport & logistics'}));
-  }else{purchaseTitle.textContent='Landed purchase';puId.value='';puDate.value=today();puSupplier.value='';puGoodsPaid.value='true';puBasis.value='value';puNote.value='';
+  }else{_puOrigPaid=null;purchaseTitle.textContent='Landed purchase';puId.value='';puDate.value=today();puSupplier.value='';puGoodsPaid.value='true';puBasis.value='value';puNote.value='';
     _puLines=[{product_id:'',qty:'',exworks:''}];
     _puCosts=[{label:'Transport',amount:'',mode:'capitalize',category:'Transport & logistics'},{label:'Tax / duty',amount:'',mode:'capitalize',category:'Taxes, licenses & permits'}];
   }
@@ -1517,15 +1523,25 @@ async function savePurchase(){
   if(!valid.length){toast('Add at least one product line');return;}
   if(basis==='quantity'&&purchaseMixedUnits()){toast('Products use different units — switch allocation to “By value”.');return;}
   const id=puId.value||uid();
-  // remove previously generated movements & expenses for this purchase (on edit)
-  for(const m of movements.filter(x=>x.purchase_id===id&&!x.deleted)){m.deleted=true;await localWrite('movements',m);}
-  for(const e of expenses.filter(x=>x.purchase_id===id&&!x.deleted)){e.deleted=true;await localWrite('expenses',e);}
+  const oldPu=puId.value?purchases.find(x=>x.id===id):null;
   const goodsPaid=puGoodsPaid.value==='true', supplierId=puSupplier.value||null, date=puDate.value||today();
   const rows=computeLanded(valid,_puCosts,basis);
+  if(oldPu){const prob=batchLinkProblem(oldPu);if(prob){alert(prob);return;}}
+  const over=overSoldCheck(id,rows,date);
+  if(over.length){alert('This change can’t be saved:\n\n'+over.join('\n')+'\n\nKeep at least the quantity already sold, or record a stock adjustment instead.');return;}
+  // payment: if the cash/credit choice is unchanged, keep each line's existing payment status and date
+  const oldMv=oldPu?batchMovements(id):[];
+  const keepPay=oldPu&&goodsPaid===_puOrigPaid;
+  const payOf=pid=>{if(!keepPay)return {paid:goodsPaid,paid_date:null};
+    const o=oldMv.find(m=>m.product_id===pid)||oldMv[0];return o?{paid:o.paid!==false,paid_date:o.paid_date||null}:{paid:goodsPaid,paid_date:null};};
+  // remove previously generated movements & expenses for this purchase (on edit)
+  for(const m of oldMv){m.deleted=true;await localWrite('movements',m);}
+  for(const e of expenses.filter(x=>x.purchase_id===id&&!x.deleted)){e.deleted=true;await localWrite('expenses',e);}
   // post each product line as an 'in' movement at landed unit cost
   for(const r of rows){
+    const pay=payOf(r.product_id);
     const m={id:uid(),product_id:r.product_id,type:'in',qty:r.qty,unit_price:r.landedUnit,
-      date,reference:'Landed purchase',paid:goodsPaid,supplier_id:supplierId,customer_id:null,deleted:false,purchase_id:id};
+      date,reference:'Landed purchase',paid:pay.paid,paid_date:pay.paid_date,supplier_id:supplierId,customer_id:null,deleted:false,purchase_id:id};
     await localWrite('movements',m);
   }
   // expensed cost lines → Expenses (cash)
@@ -1542,11 +1558,90 @@ async function savePurchase(){
   }
   const pu={id,date,supplier_id:supplierId,goods_paid:goodsPaid,basis,
     lines:valid.map(l=>({product_id:l.product_id,qty:+l.qty,exworks:+l.exworks||0})),costs:costsOut,note:puNote.value.trim(),deleted:false};
+  pu.history=((oldPu&&oldPu.history)||[]).concat([{at:nowISO(),by:session&&session.user?session.user.email:'',
+    action:oldPu?'edited':'created',changes:batchChanges(oldPu,pu),summary:batchSummary(pu)}]);
   await localWrite('purchases',pu);
   await loadLocal();closeModal('purchaseOverlay');renderMovements();renderExpenses();renderDashboard();toast('Landed purchase saved');
 }
+/* ---------- Landed batch: safe editing, payment preservation, over-sold guard, change log ---------- */
+let _puOrigPaid=null;
+function batchMovements(id){return movements.filter(m=>m.purchase_id===id&&!m.deleted);}
+// can this batch be edited safely on this device?
+function batchLinkProblem(pu){
+  if(Object.keys(syncIssues).some(k=>k.startsWith('schema:')&&k.endsWith(':purchase_id')))
+    return 'The database is missing the "purchase_id" column, so batch lines cannot be linked. Run supabase_costing.sql, then Settings → Check & repair sync.';
+  const lines=(pu.lines||[]).length, linked=batchMovements(pu.id).length;
+  if(lines&&linked!==lines)
+    return `This batch has ${lines} product line(s) but ${linked} linked stock-in(s) on this device. Run Settings → Check & repair sync before editing, or the stock could be duplicated.`;
+  return '';
+}
+// lowest running stock per product for a given set of movements (same ordering as the cost engine)
+function minStock(pid,mvs){
+  const p=products.find(x=>x.id===pid);let q=Number(p&&p.opening_qty)||0,min=q;
+  const rank={in:0,adjustment:1,out:2};
+  mvs.filter(m=>!m.deleted&&m.product_id===pid)
+    .sort((a,b)=>a.date.localeCompare(b.date)||(rank[a.type]-rank[b.type])||String(a.updated_at||'').localeCompare(String(b.updated_at||'')))
+    .forEach(m=>{const n=Math.abs(+m.qty||0);q+=m.type==='in'?n:m.type==='out'?-n:(+m.qty||0);if(q<min)min=q;});
+  return min;
+}
+// would replacing this batch's stock-ins with newRows push any product below zero (or lower than it already was)?
+function overSoldCheck(id,newRows,date){
+  const old=batchMovements(id), rest=movements.filter(m=>!m.deleted&&m.purchase_id!==id);
+  const after=rest.concat(newRows.map(r=>({product_id:r.product_id,type:'in',qty:r.qty,date,updated_at:''})));
+  const pids=[...new Set(old.map(m=>m.product_id).concat(newRows.map(r=>r.product_id)))];
+  const probs=[];
+  for(const pid of pids){
+    const before=minStock(pid,rest.concat(old)), now=minStock(pid,after);
+    if(now<0&&now<before-1e-9){const p=products.find(x=>x.id===pid)||{};
+      probs.push(`${p.name||'?'}: ${num(-now)} ${p.unit||'units'} more than available — those units have already been sold`);}
+  }
+  return probs;
+}
+function batchSummary(pu){
+  const exw=(pu.lines||[]).reduce((a,l)=>a+(+l.exworks||0),0);
+  const cap=(pu.costs||[]).filter(c=>c.mode==='capitalize').reduce((a,c)=>a+(+c.amount||0),0);
+  const exp=(pu.costs||[]).filter(c=>c.mode==='expense').reduce((a,c)=>a+(+c.amount||0),0);
+  return {date:pu.date,basis:pu.basis,goods_paid:pu.goods_paid!==false,items:(pu.lines||[]).length,
+          qty:(pu.lines||[]).reduce((a,l)=>a+(+l.qty||0),0),exworks:exw,capitalized:cap,expensed:exp,landed:exw+cap};
+}
+function batchChanges(oldPu,newPu){
+  if(!oldPu)return ['Batch created'];
+  const ch=[], pn=id=>(products.find(x=>x.id===id)||{}).name||'?';
+  if(oldPu.date!==newPu.date)ch.push(`Date ${oldPu.date} → ${newPu.date}`);
+  if((oldPu.basis||'value')!==newPu.basis)ch.push(`Allocation ${oldPu.basis||'value'} → ${newPu.basis}`);
+  if((oldPu.goods_paid!==false)!==newPu.goods_paid)ch.push(`Goods ${oldPu.goods_paid!==false?'cash':'credit'} → ${newPu.goods_paid?'cash':'credit'}`);
+  if((oldPu.supplier_id||'')!==(newPu.supplier_id||'')){const sn=id=>(suppliers.find(x=>x.id===id)||{}).name||'none';ch.push(`Supplier ${sn(oldPu.supplier_id)} → ${sn(newPu.supplier_id)}`);}
+  const om=new Map((oldPu.lines||[]).map(l=>[l.product_id,l])), nm=new Map((newPu.lines||[]).map(l=>[l.product_id,l]));
+  for(const [pid,l] of nm){const o=om.get(pid);
+    if(!o)ch.push(`Added ${pn(pid)}: ${num(l.qty)} @ Ex-Works ${fmt(l.exworks)}`);
+    else{if(+o.qty!==+l.qty)ch.push(`${pn(pid)} qty ${num(o.qty)} → ${num(l.qty)}`);
+         if(+o.exworks!==+l.exworks)ch.push(`${pn(pid)} Ex-Works ${fmt(o.exworks)} → ${fmt(l.exworks)}`);}}
+  for(const [pid,o] of om)if(!nm.has(pid))ch.push(`Removed ${pn(pid)} (${num(o.qty)})`);
+  const ck=c=>(c.label||'')+'|'+c.mode, oc=new Map((oldPu.costs||[]).map(c=>[ck(c),c])), nc=new Map((newPu.costs||[]).map(c=>[ck(c),c]));
+  for(const [k,c] of nc){const o=oc.get(k);
+    if(!o){if(+c.amount)ch.push(`Added cost "${c.label}" ${fmt(c.amount)} (${c.mode})`);}
+    else if(+o.amount!==+c.amount)ch.push(`Cost "${c.label}" ${fmt(o.amount)} → ${fmt(c.amount)}`);}
+  for(const [k,o] of oc)if(!nc.has(k)&&+o.amount)ch.push(`Removed cost "${o.label}" ${fmt(o.amount)}`);
+  if((oldPu.note||'')!==(newPu.note||''))ch.push('Note changed');
+  return ch.length?ch:['Saved with no changes'];
+}
+function showBatchHistory(id){
+  const pu=purchases.find(x=>x.id===id);if(!pu)return;
+  const h=(pu.history||[]).slice().reverse();
+  scheduleTitle.textContent='Change log — batch of '+pu.date;
+  document.getElementById('scheduleBody').innerHTML=h.length?h.map(e=>`<div class="table-wrap" style="margin-bottom:10px;padding:11px 14px">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>${esc(e.action==='created'?'Created':'Edited')}</strong>
+      <span class="muted" style="font-size:12.5px">${esc(String(e.at||'').replace('T',' ').slice(0,16))} · ${esc(e.by||'')}</span></div>
+    <div style="font-size:13.5px;margin-top:6px">${(e.changes||[]).map(c=>'• '+esc(c)).join('<br>')}</div>
+    <div class="muted" style="font-size:12.5px;margin-top:6px">Landed total ${fmt(e.summary&&e.summary.landed)} · ${num(e.summary&&e.summary.qty)} units · ${e.summary&&e.summary.items} product(s)</div></div>`).join('')
+    :'<div class="empty">No changes recorded yet. The log starts with the next save of this batch.</div>';
+  document.getElementById('scheduleOverlay').classList.add('open');
+}
 async function deletePurchase(id){
   if(!can.editPurchases())return;
+  const pu0=purchases.find(x=>x.id===id);
+  if(pu0){const over=overSoldCheck(id,[],pu0.date);
+    if(over.length){alert('This batch can’t be deleted:\n\n'+over.join('\n'));return;}}
   if(!confirm('Delete this landed purchase, its stock-ins and linked expenses?'))return;
   for(const m of movements.filter(x=>x.purchase_id===id&&!x.deleted)){m.deleted=true;await localWrite('movements',m);}
   for(const e of expenses.filter(x=>x.purchase_id===id&&!x.deleted)){e.deleted=true;await localWrite('expenses',e);}
