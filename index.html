@@ -3,38 +3,86 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#0f3d2e" />
+<meta name="theme-color" content="#103D30" />
 <link rel="manifest" href="manifest.json" />
 <title>StockTrack — Team Inventory & Reports</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Spline+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#f4f1ea;--surface:#fffdf8;--ink:#1c2620;--muted:#5e6b62;--line:#e2dccf;
-    --green:#0f3d2e;--green-soft:#16513c;--accent:#c8742f;--pos:#1f7a4d;--neg:#b2402f;--warn:#b8860b;
-    --shadow:0 1px 2px rgba(28,38,32,.06),0 8px 24px rgba(28,38,32,.06);--radius:14px;
+    /* design tokens — Movements redesign brief §04 */
+    --bg:#F7F8F5;--surface:#FFFFFF;--ink:#172B24;--muted:#5A6A62;--line:#E1E6E0;--tint:#F1F4F0;
+    --green:#103D30;--green-soft:#1A5240;--accent:#C47B35;
+    --pos:#168354;--neg:#DC2626;--warn:#B45309;--warn-strong:#D97706;
+    --shadow:0 1px 2px rgba(23,43,36,.05);--radius:12px;--radius-sm:8px;
+    --sb-w:224px;--sb-w-c:64px;--focus:0 0 0 3px rgba(196,123,53,.45);
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%}
-  body{font-family:'Spline Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;font-size:15px;line-height:1.5}
-  h1,h2,h3,.serif{font-family:'Fraunces',Georgia,serif}
-  .app{max-width:1100px;margin:0 auto;padding:0 16px 120px;display:none}
-  header.top{position:sticky;top:0;z-index:30;background:var(--green);color:#f4f1ea;margin:0 -16px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--accent)}
-  header.top .brand{display:flex;align-items:center;gap:10px}
-  header.top .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;font-family:'Fraunces',serif;font-weight:700;color:#fff;font-size:18px}
-  header.top h1{font-size:19px;font-weight:600}
-  header.top .right{display:flex;align-items:center;gap:14px}
-  .sync{display:flex;align-items:center;gap:7px;font-size:12.5px;opacity:.9}
-  .dot{width:8px;height:8px;border-radius:50%;background:#7fd1a8;box-shadow:0 0 0 3px rgba(127,209,168,.2)}
+  body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.5}
+  h1,h2,h3,.serif{font-family:inherit;font-weight:600;letter-spacing:-.01em}
+  .wordmark{font-family:'Fraunces',Georgia,serif}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  [hidden]{display:none!important}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .ic{width:20px;height:20px;flex:none}
+  .app{display:none}
+  /* ---------- App shell: sidebar (desktop/tablet), drawer + top bar + bottom bar (mobile) ---------- */
+  .shell{display:grid;grid-template-columns:var(--sb-w) minmax(0,1fr);min-height:100vh;transition:grid-template-columns .15s}
+  .shell.collapsed{grid-template-columns:var(--sb-w-c) minmax(0,1fr)}
+  .sidebar{position:sticky;top:0;height:100vh;background:var(--green);color:#E6EFE9;display:flex;flex-direction:column;padding:16px 10px 12px;overflow-y:auto;z-index:30}
+  .sb-brand{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:#fff;font:inherit;cursor:pointer;padding:6px 8px;border-radius:var(--radius-sm);text-align:left;margin-bottom:14px}
+  .sb-brand:hover{background:rgba(255,255,255,.07)}
+  .logo{width:32px;height:32px;border-radius:8px;background:var(--accent);display:grid;place-items:center;font-family:'Fraunces',serif;font-weight:700;color:#fff;font-size:18px;flex:none}
+  .sb-name{display:flex;align-items:center;gap:6px;min-width:0;font-size:18px;font-weight:700}
+  .sb-name #bizName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sb-name .caret{opacity:.7;font-size:12px}
+  nav.tabs{display:flex;flex-direction:column;gap:2px}
+  nav.tabs button{display:flex;align-items:center;gap:12px;width:100%;height:40px;padding:0 12px;background:none;border:0;border-radius:var(--radius-sm);color:#D4E3DA;font:inherit;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;text-align:left}
+  nav.tabs button:hover{background:rgba(255,255,255,.07);color:#fff}
+  nav.tabs button.active{background:#2A5C4A;color:#fff;font-weight:600}
+  .sb-foot{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:6px}
+  .sidebar .sync{padding:8px 12px;color:#CFE0D6;font-size:12.5px;display:flex;align-items:center;gap:8px;min-height:36px}
+  .sidebar .sync .lbl{white-space:normal;line-height:1.3}
+  .sb-collapse{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;background:none;border:0;border-radius:var(--radius-sm);color:#B9CDC1;font:inherit;font-size:13px;cursor:pointer}
+  .sb-collapse:hover{background:rgba(255,255,255,.07);color:#fff}
+  .shell.collapsed .lbl,.shell.collapsed .sb-name{display:none}
+  .shell.collapsed .sb-brand,.shell.collapsed nav.tabs button,.shell.collapsed .sb-collapse,.shell.collapsed .sidebar .sync{justify-content:center;padding:0}
+  .shell.collapsed .sb-collapse .ic{transform:rotate(180deg)}
+  .content{min-width:0;display:flex;flex-direction:column}
+  .mtop,.bottombar,.scrim{display:none}
+  .iconbtn{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:var(--radius-sm);border:1px solid transparent;background:none;color:inherit;cursor:pointer;font:inherit}
+  .iconbtn:hover{background:var(--tint)}
+  .sync{display:flex;align-items:center;gap:7px;font-size:12.5px}
+  .dot{width:8px;height:8px;border-radius:50%;flex:none;background:#7fd1a8;box-shadow:0 0 0 3px rgba(127,209,168,.2)}
   .dot.off{background:#e0a45c;box-shadow:0 0 0 3px rgba(224,164,92,.2)}
-  .dot.err{background:#e2695a;box-shadow:0 0 0 3px rgba(226,105,90,.25)}
+  .dot.err{background:#f0857a;box-shadow:0 0 0 3px rgba(240,133,122,.25)}
   .dot.syncing{background:#f0d264;animation:pulse 1s infinite}
   @keyframes pulse{50%{opacity:.4}}
-  nav.tabs{display:flex;gap:4px;overflow-x:auto;background:var(--green);margin:0 -16px;padding:0 12px;position:sticky;top:60px;z-index:29;-webkit-overflow-scrolling:touch}
-  nav.tabs button{background:none;border:none;color:#cfe0d6;font:inherit;font-size:14px;padding:11px 14px 13px;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
-  nav.tabs button.active{color:#fff;border-bottom-color:var(--accent);font-weight:600}
-  main{padding-top:22px}
+  @media (max-width:767px){
+    .shell,.shell.collapsed{display:block}
+    .sidebar{position:fixed;left:0;top:0;bottom:0;height:auto;width:280px;transform:translateX(-100%);transition:transform .2s;z-index:62;box-shadow:0 0 40px rgba(0,0,0,.25)}
+    .shell.nav-open .sidebar{transform:none}
+    .shell.collapsed .lbl,.shell.collapsed .sb-name{display:revert}
+    .shell .sb-collapse{display:none}
+    .scrim{position:fixed;inset:0;background:rgba(16,30,24,.45);z-index:61}
+    .shell.nav-open .scrim{display:block}
+    nav.tabs button{height:44px}
+    .mtop{display:flex;position:sticky;top:0;z-index:30;align-items:center;gap:8px;background:var(--green);color:#fff;padding:8px 12px;min-height:56px}
+    .mtop .iconbtn{width:44px;height:44px;color:#fff}.mtop .iconbtn:hover{background:rgba(255,255,255,.1)}
+    .mbrand{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:0;color:#fff;font:inherit;font-size:18px;font-weight:700;cursor:pointer;height:44px;text-align:left}
+    .mbrand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .mtop .sync{color:#CFE0D6;max-width:46%;min-width:0}
+    .mtop .sync span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .bottombar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+    .bottombar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;background:none;border:0;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+    .bottombar button.active{color:var(--green)}
+    .fab{bottom:76px!important}
+    .toast{bottom:84px!important}
+  }
+  main{padding:24px 24px 120px;width:100%;max-width:1360px}
+  @media (max-width:767px){main{padding:16px 16px 110px}}
   .view{display:none;animation:fade .25s ease}
   .view.active{display:block}
   @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -43,23 +91,24 @@
   .section-sub{color:var(--muted);font-size:13.5px;margin-bottom:18px}
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:22px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+  .section-title{letter-spacing:-.01em}
   .card .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
-  .card .value{font-family:'Fraunces',serif;font-size:25px;font-weight:600;margin-top:6px;line-height:1.1}
+  .card .value{font-size:24px;font-weight:700;margin-top:6px;line-height:1.15;font-variant-numeric:tabular-nums}
   .card .value.small{font-size:20px}
   .card .sub{font-size:12.5px;color:var(--muted);margin-top:4px}
   .pos{color:var(--pos)}.neg{color:var(--neg)}.warn{color:var(--warn)}
-  button.btn{font:inherit;font-weight:600;font-size:14px;border-radius:10px;padding:10px 16px;cursor:pointer;border:1px solid transparent;transition:.15s}
+  button.btn{font:inherit;font-weight:600;font-size:14px;border-radius:var(--radius-sm);padding:8px 16px;min-height:38px;cursor:pointer;border:1px solid transparent;transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
   .btn.primary{background:var(--green);color:#fff}.btn.primary:hover{background:var(--green-soft)}
   .btn.ghost{background:var(--surface);color:var(--green);border-color:var(--line)}.btn.ghost:hover{border-color:var(--green)}
-  .btn.small{padding:6px 11px;font-size:13px}
+  .btn.small{padding:5px 11px;font-size:13px;min-height:32px}
   .btn.danger{background:none;color:var(--neg);border-color:transparent}
   .btn[disabled]{opacity:.4;cursor:not-allowed}
   .table-wrap{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
   table{width:100%;border-collapse:collapse;font-size:14px}
   th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
-  th{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);background:#faf7f0;font-weight:600}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);background:var(--tint);font-weight:600}
   tbody tr:last-child td{border-bottom:none}
-  tbody tr:hover{background:#faf7f0}
+  tbody tr:hover{background:#F7F9F6}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   .pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 9px;border-radius:99px}
   .pill.in{background:#e3f1e9;color:var(--pos)}.pill.out{background:#f8e6e2;color:var(--neg)}.pill.adj{background:#f3ecda;color:var(--warn)}
@@ -75,7 +124,7 @@
   .modal h3{font-size:20px;margin-bottom:16px}
   .field{margin-bottom:13px}
   .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px;font-weight:500}
-  .field input,.field select,.field textarea{width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  .field input,.field select,.field textarea{width:100%;font:inherit;font-size:14px;padding:9px 12px;min-height:40px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;color:var(--ink)}
   .field input:focus,.field select:focus{outline:none;border-color:var(--green)}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .modal-actions{display:flex;gap:10px;margin-top:18px}
@@ -83,14 +132,15 @@
   .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
   .filters .field{margin:0}
   .search{flex:1;min-width:160px}
-  .fab{position:fixed;right:18px;bottom:24px;z-index:40;border:none;background:var(--accent);color:#fff;width:56px;height:56px;border-radius:50%;font-size:28px;cursor:pointer;box-shadow:0 6px 20px rgba(200,116,47,.45);display:grid;place-items:center}
+  .fab{position:fixed;right:18px;bottom:24px;z-index:40;border:none;background:var(--accent);color:#fff;width:56px;height:56px;border-radius:50%;font-size:28px;cursor:pointer;box-shadow:0 6px 20px rgba(196,123,53,.35);display:none;place-items:center} /* shown by applyRoleUI once signed in */
   .report-head{display:flex;justify-content:space-between;align-items:baseline;margin:24px 0 10px}
   .report-head h3{font-size:18px}
-  .note{font-size:12.5px;color:var(--muted);background:#faf7f0;border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin-top:14px}
+  .note{font-size:12.5px;color:var(--muted);background:var(--tint);border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin-top:14px}
   /* Auth screen */
   #auth{display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px}
   .auth-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:30px 26px;width:100%;max-width:400px}
   .auth-card .logo{width:48px;height:48px;border-radius:12px;background:var(--green);display:grid;place-items:center;font-family:'Fraunces',serif;font-weight:700;color:#fff;font-size:26px;margin-bottom:16px}
+  .auth-card .logo{position:static}
   .auth-card h2{font-size:24px;margin-bottom:4px}
   .auth-card p.sub{color:var(--muted);font-size:14px;margin-bottom:20px}
   .auth-toggle{text-align:center;margin-top:14px;font-size:13.5px;color:var(--muted)}
@@ -102,7 +152,124 @@
   .orgrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;background:#fff}
   .orgrow:hover{border-color:var(--green)}
   .orgrow.active{border-color:var(--green);background:#f1f6f2}
-  @media print{header.top,nav.tabs,.fab,.filters .btn,.no-print{display:none!important}body{background:#fff}.app{padding:0}}
+
+  /* ---------- Movements register (redesign) ---------- */
+  .mv .crumb{font-size:13px;color:var(--muted);margin-bottom:6px}
+  .page-title{font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-.02em}
+  .page-sub{color:var(--muted);font-size:14px;margin:4px 0 16px}
+  .mv-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .btn .ic{width:18px;height:18px}.btn .chev{width:16px;height:16px;opacity:.7}
+  .btn.link{background:none;color:var(--muted);font-weight:500;padding:6px 8px;min-height:32px}.btn.link:hover{color:var(--green)}
+  .dd{position:relative}
+  .dd-menu{display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:35;min-width:260px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(23,43,36,.12);padding:6px}
+  .dd.open .dd-menu{display:block}
+  .dd-menu.pad{padding:14px;min-width:290px}
+  .dd-menu [role=menuitem],.rowmenu [role=menuitem]{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:9px 10px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;min-height:40px;justify-content:center}
+  .dd-menu [role=menuitem] b{font-weight:600}
+  .dd-menu [role=menuitem] small{color:var(--muted);font-size:12.5px}
+  .dd-menu [role=menuitem]:hover,.dd-menu [role=menuitem]:focus,.rowmenu [role=menuitem]:hover,.rowmenu [role=menuitem]:focus{background:var(--tint);outline:none}
+  .rowmenu{position:fixed;z-index:75;min-width:190px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(23,43,36,.14);padding:6px}
+  .rowmenu [role=menuitem].danger{color:var(--neg)}
+  .rowmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+  .mv-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;min-width:0}
+  .kpi .k-label{font-size:13px;color:var(--muted)}
+  .kpi .k-val{font-size:26px;font-weight:700;line-height:1.25;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpi .k-sub{font-size:12.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px 12px;margin-bottom:24px}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+  .panel-head h3{font-size:18px}
+  .seg{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px;overflow-x:auto;scrollbar-width:none}
+  .seg button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;font:inherit;font-size:14px;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap;min-height:44px}
+  .seg button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--green)}
+  .seg .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--tint);color:var(--muted);font-size:12px;font-weight:600;text-align:center}
+  .mv-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .fsearch{flex:1 1 300px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:var(--radius-sm);padding:0 10px;min-height:40px;background:#fff;color:var(--muted)}
+  .fsearch:focus-within{border-color:var(--green);box-shadow:var(--focus)}
+  .fsearch input{border:0;outline:0;font:inherit;font-size:14px;flex:1;min-width:0;background:none;color:var(--ink);min-height:38px}
+  .fselect select,.fbtn{font:inherit;font-size:14px;min-height:40px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;color:var(--ink);padding:0 12px;cursor:pointer}
+  .fselect select{max-width:220px}
+  .fbtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .fbtn #mvDateLbl{overflow:hidden;text-overflow:ellipsis;max-width:220px}
+  .tl-short{display:none}
+  .fbtn.on{border-color:var(--green);background:#EEF4F0;font-weight:600}
+  .badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--green);color:#fff;font-size:11px;font-weight:700}
+  .badge:empty{display:none}
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+  .presets button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+  .presets button:hover{border-color:var(--green)}
+  .ferr{color:var(--neg);font-size:13px;margin-top:8px}.ferr:empty{display:none}
+  .ferr.banner{background:#FEF2F2;border:1px solid #FECACA;border-radius:var(--radius-sm);padding:9px 12px;margin:0 0 12px}
+  .colopt{display:flex;align-items:center;gap:10px;padding:7px 2px;font-size:14px;cursor:pointer}
+  .colopt input{width:18px;height:18px;accent-color:var(--green)}
+  .reg-scroll{max-height:min(640px,calc(100vh - 230px));overflow:auto;border-top:1px solid var(--line)}
+  table.reg{font-size:14px}
+  table.reg th{position:sticky;top:0;z-index:2;background:var(--tint);text-transform:none;letter-spacing:0;font-size:13px;color:var(--muted);padding:10px 12px;white-space:nowrap}
+  table.reg td{padding:0 12px;height:46px;white-space:nowrap;border-bottom:1px solid var(--line)}
+  table.reg td.prod{white-space:normal;min-width:160px;font-weight:600}
+  table.reg td.wrap{white-space:normal;min-width:120px;max-width:220px}
+  table.reg tbody tr{cursor:pointer}
+  table.reg tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  table.reg td.act{width:48px;text-align:right;padding-right:6px}
+  .qpos{color:var(--pos)}
+  .st{font-weight:600;font-size:13.5px}.st.paid{color:var(--pos)}.st.unpaid{color:var(--warn)}.st.na{color:var(--muted);font-weight:500}
+  .bl{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;color:var(--accent);border:1px solid #EBC9A6;border-radius:99px;padding:0 6px;vertical-align:1px}
+  .mv-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0 2px;font-size:13px;color:var(--muted)}
+  .pager{display:flex;align-items:center;gap:6px}
+  .pager .iconbtn{border-color:var(--line);width:36px;height:36px}
+  .pager .iconbtn[disabled]{opacity:.35;cursor:default}
+  .mv-state{padding:36px 16px;text-align:center;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:10px}
+  .mv-state strong{color:var(--ink);font-size:15px}
+  .mv-state.err strong{color:var(--neg)}
+  .mv-cards{display:none}
+  .mv-day{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;margin:14px 2px 8px}
+  .mv-card{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px;font:inherit;color:var(--ink);cursor:pointer;min-height:64px}
+  .mv-card:active{background:var(--tint)}
+  .mv-card .c-main{display:flex;flex-direction:column;min-width:0}
+  .mv-card .c-name{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mv-card .c-type{font-size:13px;color:var(--muted)}
+  .mv-card .c-meta{font-size:13px;margin-top:2px}
+  .mv-card .c-val{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .drawer-scrim{display:none;position:fixed;inset:0;background:rgba(16,30,24,.35);z-index:69}
+  .drawer-scrim.open{display:block}
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100%;background:var(--surface);border-left:1px solid var(--line);z-index:70;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(23,43,36,.12)}
+  .drawer[hidden]{display:none}
+  .drawer-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:20px 22px 8px}
+  .drawer-head h2{font-size:22px}
+  .drawer-body{padding:8px 22px 24px;overflow-y:auto}
+  .d-val-label{font-size:13px;color:var(--muted);margin-top:8px}
+  .d-val{font-size:32px;font-weight:700;color:var(--green);font-variant-numeric:tabular-nums;margin-bottom:10px}
+  .dl{display:grid;grid-template-columns:42% 58%;border-top:1px solid var(--line)}
+  .dl dt,.dl dd{padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .dl dt{color:var(--muted)}.dl dd{font-weight:600;overflow-wrap:anywhere}
+  .d-note{background:#EEF4F0;border:1px solid #D3E3D8;border-radius:10px;padding:14px;margin:18px 0 14px}
+  .d-note b{display:block;color:var(--green);margin-bottom:2px}
+  .d-note span{color:var(--muted);font-size:13.5px}
+  .d-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .btn.danger-o{background:#fff;color:var(--neg);border-color:#F3C6C6}
+  @media (max-width:1199px){.mv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:767px){
+    .page-title{font-size:26px}.mv .crumb{display:none}
+    .mv-toolbar{display:grid;grid-template-columns:1fr 1fr}
+    .mv-toolbar .btn,.mv-toolbar .dd,.mv-toolbar .dd .btn{width:100%;min-height:44px}
+    .mv-toolbar .dd-menu{min-width:0;width:max(100%,260px)}
+    .mv-toolbar .dd:last-child .dd-menu{left:auto;right:0}
+    .kpi{padding:12px}.kpi .k-val{font-size:20px}.kpi .k-sub{white-space:normal}
+    .tl-long{display:none}.tl-short{display:inline}
+    .fbtn #mvDateLbl{max-width:120px}
+    .panel{padding:12px 12px 8px;border-radius:10px}
+    .mv-filters .fsearch{flex-basis:100%;min-height:44px}.fselect select{min-height:44px}
+    .mv-filters .fselect{flex:1 1 100%}.fselect select{max-width:none;width:100%}
+    .mv-filters .dd{flex:1 1 0}.mv-filters .fbtn{width:100%;justify-content:space-between;min-height:44px}
+    .mv-filters .dd-menu.pad{min-width:0;width:calc(100vw - 56px);max-width:340px}
+    .mv-filters .dd:nth-of-type(2) .dd-menu{left:auto;right:0}
+    .hide-m{display:none}
+    .reg-scroll{display:none}.mv-cards{display:block}
+    .drawer{width:100%;border-left:0}
+    .drawer-head{padding:16px 16px 6px}.drawer-body{padding:6px 16px 24px}
+    .pager .iconbtn{width:44px;height:44px}
+  }
+  @media print{.sidebar,.mtop,.bottombar,.scrim,.fab,.filters .btn,.no-print,.mv-toolbar,.drawer,.drawer-scrim{display:none!important}.shell{display:block!important}body{background:#fff}main{padding:0}}
 </style>
 </head>
 <body>
@@ -146,22 +313,32 @@
 
 <!-- ===================== MAIN APP ===================== -->
 <div class="app" id="app">
-  <header class="top">
-    <div class="brand" onclick="openOrgSwitch()" style="cursor:pointer"><div class="logo">S</div><h1 id="bizName">StockTrack</h1><span style="opacity:.7;font-size:13px">▾</span></div>
-    <div class="right">
-      <div class="sync"><span class="dot" id="netdot"></span><span id="netlabel">Online</span></div>
+  <div class="shell" id="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <button class="sb-brand" onclick="openOrgSwitch()" title="Switch shop" aria-label="Switch shop">
+      <span class="logo">S</span><span class="sb-name"><span id="bizName" class="wordmark">StockTrack</span><span class="caret" aria-hidden="true">▾</span></span></button>
+    <nav class="tabs" id="tabs">
+      <button data-view="dashboard" class="active" title="Dashboard"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span class="lbl">Dashboard</span></button>
+      <button data-view="products" title="Products"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span class="lbl">Products</span></button>
+      <button data-view="movements" title="Movements"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13"/><path d="M16 3l4 4-4 4"/><path d="M17 17H4"/><path d="M8 13l-4 4 4 4"/></svg><span class="lbl">Movements</span></button>
+      <button data-view="expenses" title="Expenses"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span class="lbl">Expenses</span></button>
+      <button data-view="financing" id="tabFinancing" title="Financing"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg><span class="lbl">Financing</span></button>
+      <button data-view="contacts" title="Contacts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M21.5 20c-.5-2.4-1.8-4.1-3.7-4.9"/></svg><span class="lbl">Contacts</span></button>
+      <button data-view="reports" title="Reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M2 20h20"/></svg><span class="lbl">Reports</span></button>
+      <button data-view="settings" title="Settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="lbl">Settings</span></button>
+    </nav>
+    <div class="sb-foot">
+      <div class="sync" role="status" aria-live="polite" title="Sync status"><span class="dot" id="netdot"></span><span id="netlabel" class="lbl">Online</span></div>
+      <button class="sb-collapse" id="sbCollapse" onclick="toggleSidebar()" aria-label="Collapse navigation" title="Collapse navigation"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg><span class="lbl">Collapse</span></button>
     </div>
+  </aside>
+  <div class="scrim" id="navScrim" onclick="closeNavDrawer()"></div>
+  <div class="content">
+  <header class="mtop">
+    <button class="iconbtn" onclick="openNavDrawer()" aria-label="Open navigation" title="Menu"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <button class="mbrand" onclick="openOrgSwitch()" aria-label="Switch shop"><span id="bizNameM" class="wordmark">StockTrack</span><span aria-hidden="true" style="opacity:.7;font-size:12px">▾</span></button>
+    <div class="sync" title="Sync status"><span class="dot" id="netdotM"></span><span id="netlabelM">Online</span></div>
   </header>
-  <nav class="tabs" id="tabs">
-    <button data-view="dashboard" class="active">Dashboard</button>
-    <button data-view="products">Products</button>
-    <button data-view="movements">Movements</button>
-    <button data-view="expenses">Expenses</button>
-    <button data-view="financing" id="tabFinancing">Financing</button>
-    <button data-view="contacts">Contacts</button>
-    <button data-view="reports">Reports</button>
-    <button data-view="settings">Settings</button>
-  </nav>
   <main>
     <section class="view active" id="dashboard">
       <div class="section-title serif">Overview</div>
@@ -181,25 +358,81 @@
       <div class="table-wrap" id="prodTable"></div>
     </section>
 
-    <section class="view" id="movements">
-      <div class="row"><div><div class="section-title serif">Movements</div><div class="section-sub">Sales, purchases and adjustments</div></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn primary" onclick="openMovement(null,'out')">Record sales</button>
-          <button class="btn ghost" onclick="openMovement(null,'in')">Increase stock (purchases)</button>
-          <button class="btn accent" id="landedBtn" onclick="openPurchase()">Landed purchase</button>
-          <button class="btn ghost" id="batchesBtn" onclick="document.getElementById('purchaseList').scrollIntoView({behavior:'smooth'})">Landed batches</button>
-          <button class="btn ghost" onclick="openMovement(null,'adjustment')">Stock adjustment</button>
-          <button class="btn ghost" onclick="scanToSell()">⌖ Scan to sell</button>
-        </div></div>
-      <div class="filters">
-        <div class="field"><label>Product</label><select id="movProduct" onchange="renderMovements()"></select></div>
-        <div class="field"><label>Type</label><select id="movType" onchange="renderMovements()">
-          <option value="">All</option><option value="in">Stock in</option><option value="out">Stock out</option><option value="adjustment">Adjustment</option></select></div>
-        <div class="field"><label>From</label><input type="date" id="movFrom" onchange="renderMovements()"></div>
-        <div class="field"><label>To</label><input type="date" id="movTo" onchange="renderMovements()"></div>
+    <section class="view mv" id="movements" aria-labelledby="mvTitle">
+      <div class="mv-head">
+        <div class="crumb">Inventory <span aria-hidden="true">/</span> Movements</div>
+        <h2 class="page-title" id="mvTitle">Stock movements</h2>
+        <p class="page-sub">Manage sales, purchases and inventory adjustments.</p>
       </div>
-      <div id="movTable"></div>
-      <div id="purchaseList"></div>
+
+      <div class="mv-toolbar" role="toolbar" aria-label="Movement actions">
+        <button class="btn primary" onclick="openMovement(null,'out')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Record sale</button>
+        <div class="dd">
+          <button class="btn ghost dd-btn" aria-haspopup="menu" aria-expanded="false" onclick="toggleMenu(this)">Purchase<svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <div class="dd-menu" role="menu" aria-label="Purchase options">
+            <button role="menuitem" onclick="closeAllMenus();openMovement(null,'in')"><b>Standard purchase</b><small>Increase stock from a supplier</small></button>
+            <button role="menuitem" id="landedBtn" onclick="closeAllMenus();openPurchase()"><b>Landed purchase</b><small>Allocate transport, tax and other costs</small></button>
+            <button role="menuitem" id="batchesBtn" onclick="closeAllMenus();showBatches()"><b>Manage landed batches</b><small>Edit, log or delete a batch</small></button>
+          </div>
+        </div>
+        <button class="btn ghost" onclick="scanToSell()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>Scan to sell</button>
+        <div class="dd">
+          <button class="btn ghost dd-btn" aria-haspopup="menu" aria-expanded="false" onclick="toggleMenu(this)">More<svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <div class="dd-menu" role="menu" aria-label="More actions">
+            <button role="menuitem" onclick="closeAllMenus();openMovement(null,'adjustment')"><b>Stock adjustment</b><small>Correct quantities; valued at average cost</small></button>
+            <button role="menuitem" onclick="closeAllMenus();exportMovements()"><b>Export register (CSV)</b><small>All movements matching the current filters</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mv-kpis" id="mvSummary" aria-live="polite"></div>
+      <div id="mvProductSummary"></div>
+
+      <section class="panel" aria-labelledby="mvRegTitle">
+        <div class="panel-head">
+          <h3 id="mvRegTitle">Transaction history</h3>
+          <button class="btn link" onclick="exportMovements()" title="Export the filtered register as CSV">Export<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+        </div>
+        <div class="seg" role="tablist" aria-label="Movement type" id="mvTabs">
+          <button role="tab" data-tab="all" aria-selected="true"><span class="tl-long">All movements</span><span class="tl-short">All</span> <span class="cnt"></span></button>
+          <button role="tab" data-tab="sales" aria-selected="false">Sales <span class="cnt"></span></button>
+          <button role="tab" data-tab="purchases" aria-selected="false">Purchases <span class="cnt"></span></button>
+          <button role="tab" data-tab="adjustments" aria-selected="false">Adjustments <span class="cnt"></span></button>
+        </div>
+        <select id="movType" hidden aria-hidden="true" tabindex="-1">
+          <option value="">All</option><option value="in">Stock in</option><option value="out">Stock out</option><option value="adjustment">Adjustment</option></select>
+        <div class="mv-filters">
+          <label class="fsearch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span class="sr-only">Search movements</span>
+            <input type="search" id="movSearch" placeholder="Search product, code, party or reference" oninput="mvState.q=this.value;mvFilterChanged()"></label>
+          <label class="fselect"><span class="sr-only">Product</span><select id="movProduct" onchange="mvFilterChanged()"></select></label>
+          <div class="dd" id="ddDate">
+            <button class="fbtn dd-btn" aria-haspopup="dialog" aria-expanded="false" onclick="toggleMenu(this)"><span id="mvDateLbl">Date range</span><svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="dd-menu pad" role="dialog" aria-label="Date range">
+              <div class="grid2"><div class="field"><label for="movFrom">From</label><input type="date" id="movFrom" onchange="mvFilterChanged()"></div>
+                <div class="field"><label for="movTo">To</label><input type="date" id="movTo" onchange="mvFilterChanged()"></div></div>
+              <div class="presets"><button type="button" onclick="mvPreset('today')">Today</button><button type="button" onclick="mvPreset('week')">This week</button><button type="button" onclick="mvPreset('month')">This month</button><button type="button" onclick="mvPreset('year')">This year</button><button type="button" onclick="mvPreset('')">Clear</button></div>
+              <div class="ferr" id="mvDateErr" role="alert"></div>
+            </div>
+          </div>
+          <div class="dd">
+            <button class="fbtn dd-btn" aria-haspopup="dialog" aria-expanded="false" onclick="toggleMenu(this)">Filters<span class="badge" id="mvFltBadge"></span><svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="dd-menu pad" role="dialog" aria-label="More filters">
+              <div class="field"><label for="mvPay">Payment</label><select id="mvPay" onchange="mvState.pay=this.value;mvFilterChanged()"><option value="">Any</option><option value="paid">Paid</option><option value="unpaid">Unpaid (on credit)</option></select></div>
+              <div class="field"><label for="mvKind">Purchase source</label><select id="mvKind" onchange="mvState.kind=this.value;mvFilterChanged()"><option value="">Any</option><option value="standard">Standard purchase</option><option value="landed">Landed purchase</option></select></div>
+            </div>
+          </div>
+          <div class="dd hide-m">
+            <button class="fbtn dd-btn" aria-haspopup="dialog" aria-expanded="false" onclick="toggleMenu(this)">Columns<svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="dd-menu pad" role="dialog" aria-label="Optional columns" id="mvColsMenu"></div>
+          </div>
+          <button class="btn ghost small" id="mvClear" onclick="mvClearFilters()" hidden>Clear filters</button>
+        </div>
+        <div class="ferr banner" id="mvDateBanner" role="alert" hidden></div>
+        <div id="movTable"><div class="mv-state" role="status">Loading movements…</div></div>
+        <div class="mv-foot" id="mvFoot"></div>
+      </section>
+
+      <div id="purchaseList" tabindex="-1"></div>
     </section>
 
     <section class="view" id="contacts">
@@ -306,6 +539,22 @@
       </div>
     </section>
   </main>
+  </div>
+  </div>
+  <div class="drawer-scrim" id="mvScrim" onclick="closeMvDetails()"></div>
+  <aside class="drawer" id="mvDrawer" role="dialog" aria-modal="true" aria-labelledby="mvDrawerTitle" hidden>
+    <div class="drawer-head">
+      <div><h2 id="mvDrawerTitle">Transaction details</h2><div class="muted" id="mvDrawerSub"></div></div>
+      <button class="iconbtn" onclick="closeMvDetails()" aria-label="Close details" title="Close"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="drawer-body" id="mvDrawerBody"></div>
+  </aside>
+  <nav class="bottombar" id="bottombar" aria-label="Quick navigation">
+    <button data-go="dashboard"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Home</span></button>
+    <button data-go="products"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span>Products</span></button>
+    <button data-go="movements"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13"/><path d="M16 3l4 4-4 4"/><path d="M17 17H4"/><path d="M8 13l-4 4 4 4"/></svg><span>Movements</span></button>
+    <button data-go="more" aria-label="More destinations"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>More</span></button>
+  </nav>
 </div>
 
 <button class="fab" id="fab" onclick="quickAdd()">+</button>
@@ -1005,7 +1254,7 @@ function applyRoleUI(){
   document.getElementById('addLoanBtn').style.display=can.editFinancing()?'':'none';
   document.getElementById('landedBtn').style.display=can.editPurchases()?'':'none';
   const v=currentView();
-  const hideFab=(v==='products'&&!can.editProducts())||(v==='contacts'&&!can.editContacts())||(v==='expenses'&&!can.editExpenses())||v==='financing';
+  const hideFab=(v==='products'&&!can.editProducts())||(v==='contacts'&&!can.editContacts())||(v==='expenses'&&!can.editExpenses())||v==='financing'||v==='movements';
   document.getElementById('fab').style.display=hideFab?'none':'grid';
 }
 function currentView(){return document.querySelector('nav.tabs button.active').dataset.view;}
@@ -1027,6 +1276,61 @@ document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.cl
   if(v==='dashboard')renderDashboard();if(v==='products')renderProducts();if(v==='movements')renderMovements();
   if(v==='expenses')renderExpenses();if(v==='contacts')renderContacts();if(v==='financing')renderFinancing();if(v==='settings')renderSettings();
 });
+
+/* ---------- Shell: sidebar collapse, mobile drawer, bottom bar (presentation only) ---------- */
+function readSbPref(){try{const v=localStorage.getItem('sbCollapsed');return v===null?null:v==='1';}catch(e){return null;}}
+function applySidebarState(){
+  const shell=document.getElementById('shell');if(!shell)return;
+  const w=window.innerWidth, pref=readSbPref();
+  const collapsed = w<768 ? false : (pref!==null ? pref : w<1200);   // tablet collapsed by default
+  shell.classList.toggle('collapsed',collapsed);
+  const b=document.getElementById('sbCollapse');
+  if(b){const t=collapsed?'Expand navigation':'Collapse navigation';b.setAttribute('aria-label',t);b.title=t;b.setAttribute('aria-expanded',String(!collapsed));}
+}
+function toggleSidebar(){
+  const c=!document.getElementById('shell').classList.contains('collapsed');
+  try{localStorage.setItem('sbCollapsed',c?'1':'0');}catch(e){}
+  applySidebarState();
+}
+let _navTrigger=null;
+function openNavDrawer(){
+  _navTrigger=document.activeElement;
+  document.getElementById('shell').classList.add('nav-open');
+  const a=document.querySelector('nav.tabs button.active')||document.querySelector('nav.tabs button');a&&a.focus();
+}
+function closeNavDrawer(){
+  const sh=document.getElementById('shell');if(!sh.classList.contains('nav-open'))return;
+  sh.classList.remove('nav-open');if(_navTrigger&&_navTrigger.focus)_navTrigger.focus();_navTrigger=null;
+}
+function goView(v){const b=document.querySelector(`nav.tabs button[data-view="${v}"]`);if(b)b.click();}
+function syncBottomBar(){
+  const v=currentView(), main=['dashboard','products','movements'];
+  document.querySelectorAll('#bottombar button').forEach(b=>{
+    const on = b.dataset.go===v || (b.dataset.go==='more'&&!main.includes(v));
+    b.classList.toggle('active',on); if(on)b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');});
+  document.querySelectorAll('nav.tabs button').forEach(b=>{if(b.classList.contains('active'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+}
+// runs after the existing tab handler (registered above), so view switching logic is untouched
+document.getElementById('tabs').addEventListener('click',e=>{
+  if(!e.target.closest('button'))return;
+  syncBottomBar(); closeNavDrawer();
+  if(window.innerWidth<768)window.scrollTo(0,0);
+});
+document.getElementById('bottombar').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.go==='more')openNavDrawer(); else goView(b.dataset.go);
+});
+// mirror the real sync indicator and shop name into the mobile top bar (sync logic itself unchanged)
+(function mirrorShell(){
+  const d=document.getElementById('netdot'),l=document.getElementById('netlabel'),dm=document.getElementById('netdotM'),lm=document.getElementById('netlabelM');
+  const bn=document.getElementById('bizName'),bm=document.getElementById('bizNameM');
+  const copy=()=>{dm.className=d.className;lm.textContent=l.textContent;bm.textContent=bn.textContent;};
+  const mo=new MutationObserver(copy);
+  [d,l,bn].forEach(n=>mo.observe(n,{attributes:true,childList:true,characterData:true,subtree:true}));
+  copy();
+})();
+window.addEventListener('resize',applySidebarState);
+applySidebarState(); syncBottomBar();
 
 function renderDashboard(){
   dashWho.textContent=`${org.name} · you are ${role}`;
@@ -1201,41 +1505,279 @@ function partyName(m){
   if(m.type==='out'&&m.customer_id){const c=customers.find(x=>x.id===m.customer_id);return c?c.name:'';}
   return '';
 }
+/* ============================================================
+   MOVEMENTS REGISTER (redesign) — presentation and filtering only.
+   Reads the existing movements/products/contacts arrays and calls the
+   existing handlers (openMovement, openPurchase, setPaid, delMovement,
+   scanToSell). No stored value is recalculated or changed here.
+   ============================================================ */
+const MV_PAGE=50;
+const MV_COLS={code:{label:'Code',def:false},party:{label:'Supplier / customer',def:false},ref:{label:'Reference',def:false},unit:{label:'Unit price',def:true}};
+const MV_TAB_TYPE={all:'',sales:'out',purchases:'in',adjustments:'adjustment'};
+const mvState={tab:'all',q:'',pay:'',kind:'',page:1,cols:mvLoadCols()};
+function mvLoadCols(){const d={};for(const k in MV_COLS)d[k]=MV_COLS[k].def;
+  try{const v=JSON.parse(localStorage.getItem('mvCols')||'{}');for(const k in d)if(typeof v[k]==='boolean')d[k]=v[k];}catch(e){}return d;}
+function mvSaveCols(){try{localStorage.setItem('mvCols',JSON.stringify(mvState.cols));}catch(e){}}
+function mvSubtype(m){return m.type==='out'?'Sale':m.type==='in'?(m.purchase_id?'Landed purchase':'Purchase'):'Adjustment';}
+function mvSigned(m){const q=Number(m.qty)||0;return m.type==='in'?Math.abs(q):m.type==='out'?-Math.abs(q):q;}
+function fmtQty(q){return (Number(q)||0).toLocaleString(undefined,{maximumFractionDigits:6});}           // keeps 0.5, 0.125…
+function fmtSignedQty(q){const s=fmtQty(Math.abs(q));return q>0?'+'+s:q<0?'−'+s:s;}
+function fmtUnitPrice(v){return (Number(v)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+function fmtAmt(v){return (Number(v)||0).toLocaleString(undefined,{maximumFractionDigits:0});}
+function mvValue(m){return Math.abs(Number(m.qty)||0)*(Number(m.unit_price)||0);}                        // stored transaction value
+function fmtDay(d,long){if(!d)return '';const [y,mo,dd]=d.split('-').map(Number);
+  return new Date(y,mo-1,dd).toLocaleDateString('en-GB',{day:'numeric',month:long?'long':'short',year:'numeric'});}
+function mvPay(m){if(m.type==='adjustment')return {k:'na',t:'N/A'};if(m.paid===false)return {k:'unpaid',t:'Unpaid'};return {k:'paid',t:'Paid',d:m.paid_date||''};}
+function mvDates(){const f=movFrom.value,t=movTo.value;return {f,t,bad:!!(f&&t&&f>t)};}
+function mvActiveFilters(){const {f,t}=mvDates();return (mvState.q.trim()?1:0)+(movProduct.value?1:0)+((f||t)?1:0)+(mvState.pay?1:0)+(mvState.kind?1:0);}
+// all filters except the tab (so tab counts stay meaningful)
+function mvBase(){
+  const {f,t,bad}=mvDates(), pid=movProduct.value, q=mvState.q.trim().toLowerCase();
+  const pm=new Map(products.map(p=>[p.id,p]));
+  return movements.filter(m=>{
+    if(m.deleted)return false;
+    if(pid&&m.product_id!==pid)return false;
+    if(!bad){if(f&&m.date<f)return false;if(t&&m.date>t)return false;}
+    if(mvState.pay&&mvPay(m).k!==mvState.pay)return false;
+    if(mvState.kind){if(m.type!=='in')return false;if(mvState.kind==='landed'&&!m.purchase_id)return false;if(mvState.kind==='standard'&&m.purchase_id)return false;}
+    if(q){const p=pm.get(m.product_id)||{};
+      if(![p.name,p.sku,partyName(m),m.reference,mvSubtype(m)].join(' ').toLowerCase().includes(q))return false;}
+    return true;});
+}
+function mvFiltered(){const ty=MV_TAB_TYPE[mvState.tab];
+  return mvBase().filter(m=>!ty||m.type===ty)
+    .sort((a,b)=>b.date.localeCompare(a.date)||String(b.updated_at||'').localeCompare(String(a.updated_at||'')));}
+function mvFilterChanged(){mvState.page=1;renderMovements();}
+function mvSetTab(tab){mvState.tab=tab;movType.value=MV_TAB_TYPE[tab];mvFilterChanged();}
+function mvGo(d){mvState.page+=d;renderMovements();const r=document.getElementById('mvRegTitle');if(r)r.scrollIntoView({block:'start',behavior:'smooth'});}
+function mvClearFilters(){mvState.q='';mvState.pay='';mvState.kind='';movSearch.value='';movProduct.value='';movFrom.value='';movTo.value='';mvPay.value='';mvKind.value='';mvFilterChanged();}
+function mvPreset(p){const now=new Date();
+  if(!p){movFrom.value='';movTo.value='';}
+  else{movTo.value=ymd(now);
+    movFrom.value=p==='today'?ymd(now):p==='week'?ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7)))
+      :p==='month'?ymd(new Date(now.getFullYear(),now.getMonth(),1)):ymd(new Date(now.getFullYear(),0,1));}
+  mvFilterChanged();}
+function showBatches(){const el=document.getElementById('purchaseList');
+  if(!purchases.some(p=>!p.deleted)){toast('No landed batches yet');return;}
+  el.scrollIntoView({behavior:'smooth',block:'start'});el.focus({preventScroll:true});}
+
 function renderMovements(){
-  // product filter dropdown (sorted)
+  const box=document.getElementById('movTable');if(!box)return;
+  try{mvRender();}
+  catch(e){console.error(e);
+    box.innerHTML=`<div class="mv-state err" role="alert"><strong>Couldn’t display movements</strong><span>${esc(e.message||String(e))}</span><button class="btn ghost small" onclick="renderMovements()">Try again</button></div>`;
+    document.getElementById('mvFoot').innerHTML='';}
+  renderPurchasesList();
+}
+function mvRender(){
+  // product filter (sorted), kept identical to the previous behaviour
   const psel=movProduct,pcur=psel.value;
   const plist=products.filter(p=>!p.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   psel.innerHTML='<option value="">All products</option>'+plist.map(p=>`<option value="${p.id}" ${p.id===pcur?'selected':''}>${esc(p.name)}</option>`).join('');
-  const t=movType.value,f=movFrom.value,to=movTo.value,pid=psel.value;
-  let list=movements.filter(m=>!m.deleted&&(!t||m.type===t)&&(!f||m.date>=f)&&(!to||m.date<=to)&&(!pid||m.product_id===pid)).sort((a,b)=>b.date.localeCompare(a.date)||(b.updated_at||'').localeCompare(a.updated_at||''));
-  // per-product report block
+  movType.value=MV_TAB_TYPE[mvState.tab];
+  const cur=org.currency||'RWF', {f,t:to,bad}=mvDates(), pid=psel.value;
+  const base=mvBase(), list=mvFiltered();
+  // tabs
+  const counts={all:base.length,sales:base.filter(m=>m.type==='out').length,purchases:base.filter(m=>m.type==='in').length,adjustments:base.filter(m=>m.type==='adjustment').length};
+  document.querySelectorAll('#mvTabs [role=tab]').forEach(b=>{const on=b.dataset.tab===mvState.tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;b.querySelector('.cnt').textContent=counts[b.dataset.tab];});
+  // summary cards — over ALL matching records, not just the visible page
+  const sales=list.filter(m=>m.type==='out'), buys=list.filter(m=>m.type==='in');
+  const salesVal=sales.reduce((a,m)=>a+mvValue(m),0), buyVal=buys.reduce((a,m)=>a+mvValue(m),0);
+  const rec=sales.filter(m=>m.paid===false).reduce((a,m)=>a+mvValue(m),0), pay=buys.filter(m=>m.paid===false).reduce((a,m)=>a+mvValue(m),0);
+  const landedN=buys.filter(m=>m.purchase_id).length;
+  mvSummary.innerHTML=`
+    <div class="kpi"><div class="k-label">Sales value (${cur})</div><div class="k-val">${fmtAmt(salesVal)}</div><div class="k-sub">${sales.length} sale${sales.length===1?'':'s'}</div></div>
+    <div class="kpi"><div class="k-label">Purchases (${cur})</div><div class="k-val">${fmtAmt(buyVal)}</div><div class="k-sub">${buys.length} line${buys.length===1?'':'s'}${landedN?` · ${landedN} at landed cost`:''}</div></div>
+    <div class="kpi"><div class="k-label">${mvActiveFilters()||mvState.tab!=='all'?'Matching movements':'Movements'}</div><div class="k-val">${list.length.toLocaleString()}</div><div class="k-sub">${list.length?fmtDay(list[list.length-1].date)+' – '+fmtDay(list[0].date):'none'}</div></div>
+    <div class="kpi"><div class="k-label">Unpaid (${cur})</div><div class="k-val">${fmtAmt(rec+pay)}</div><div class="k-sub" title="Unpaid sales are owed to you; unpaid purchases are owed by you">Receivable ${fmtAmt(rec)} · Payable ${fmtAmt(pay)}</div></div>`;
+  // existing per-product report block (unchanged calculations)
   let summary='';
   if(pid){
-    const pr=products.find(x=>x.id===pid)||{};
-    const inR=m=>!m.deleted&&m.product_id===pid&&(!f||m.date>=f)&&(!to||m.date<=to);
+    const pr=products.find(x=>x.id===pid)||{}, ff=bad?'':f, tt=bad?'':to;
+    const inR=m=>!m.deleted&&m.product_id===pid&&(!ff||m.date>=ff)&&(!tt||m.date<=tt);
     const purchased=movements.filter(m=>m.type==='in'&&inR(m)).reduce((s,m)=>s+Math.abs(m.qty),0);
     const sold=movements.filter(m=>m.type==='out'&&inR(m)).reduce((s,m)=>s+Math.abs(m.qty),0);
-    const salesVal=movements.filter(m=>m.type==='out'&&inR(m)).reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0);
+    const sv=movements.filter(m=>m.type==='out'&&inR(m)).reduce((s,m)=>s+Math.abs(m.qty)*m.unit_price,0);
     const cogs=movements.filter(m=>m.type==='out'&&inR(m)).reduce((s,m)=>s+Math.abs(m.qty)*moveCost(m,pr),0);
-    summary=`<div class="cards" style="margin-bottom:14px">
-      <div class="card"><div class="label">On hand${to?' at '+to:''}</div><div class="value small">${num(qtyOnHand(pid,to||undefined))} ${esc(pr.unit||'')}</div></div>
-      <div class="card"><div class="label">Purchased (period)</div><div class="value small">${num(purchased)}</div></div>
-      <div class="card"><div class="label">Sold (period)</div><div class="value small">${num(sold)}</div></div>
-      <div class="card"><div class="label">Sales value</div><div class="value small">${fmt(salesVal)}</div></div>
-      <div class="card"><div class="label">Gross profit</div><div class="value small ${salesVal-cogs>=0?'pos':'neg'}">${fmt(salesVal-cogs)}</div></div></div>`;
+    summary=`<div class="cards" style="margin-bottom:16px" aria-label="${esc(pr.name||'')} summary">
+      <div class="card"><div class="label">On hand${tt?' at '+fmtDay(tt):''}</div><div class="value small">${fmtQty(qtyOnHand(pid,tt||undefined))} ${esc(pr.unit||'')}</div></div>
+      <div class="card"><div class="label">Purchased (period)</div><div class="value small">${fmtQty(purchased)}</div></div>
+      <div class="card"><div class="label">Sold (period)</div><div class="value small">${fmtQty(sold)}</div></div>
+      <div class="card"><div class="label">Sales value</div><div class="value small">${fmt(sv)}</div></div>
+      <div class="card"><div class="label">Gross profit</div><div class="value small ${sv-cogs>=0?'pos':'neg'}">${fmt(sv-cogs)}</div></div></div>`;
   }
-  const table=list.length?`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Party</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Value</th><th>Payment</th><th>Ref</th>${can.delete()?'<th></th>':''}</tr></thead><tbody>
-  ${list.map(m=>{const p=products.find(x=>x.id===m.product_id)||{name:'(deleted)'};const cls=m.type==='in'?'in':m.type==='out'?'out':'adj';
-    const credit=m.type!=='adjustment'&&m.paid===false;
-    return `<tr><td>${m.date}</td><td>${esc(p.name)}</td><td><span class="pill ${cls}">${m.type}</span></td>
-      <td class="muted">${esc(partyName(m))}</td>
-      <td class="num">${num(m.qty)}</td><td class="num">${num(m.unit_price)}</td><td class="num">${fmt(Math.abs(m.qty)*m.unit_price)}</td>
-      <td>${m.type==='adjustment'?'':(credit?`<span class="pill out">credit</span>${can.delete()?` <a style="cursor:pointer;color:var(--green);font-weight:600;font-size:12px" onclick="setPaid('${m.id}')">mark paid</a>`:''}`:'<span class="pill in">paid</span>')}</td>
-      <td class="muted">${esc(m.reference||'')}</td>
-      ${can.delete()?(m.purchase_id?`<td class="num"><button class="btn ghost small" onclick="openPurchase('${m.purchase_id}')" title="Part of a landed batch — opens the batch">Edit batch</button></td>`:`<td class="num"><button class="btn ghost small" onclick="openMovement('${m.id}')">Edit</button> <button class="btn danger small" onclick="delMovement('${m.id}')">✕</button></td>`):''}</tr>`;}).join('')}</tbody></table></div>`
-    :'<div class="table-wrap"><div class="empty">No movements for this filter.</div></div>';
-  movTable.innerHTML=summary+table;
-  renderPurchasesList();
+  mvProductSummary.innerHTML=summary;
+  // filter state indicators
+  const nAct=mvActiveFilters(), nMore=(mvState.pay?1:0)+(mvState.kind?1:0);
+  mvClear.hidden=!nAct; mvClear.textContent=`Clear filters (${nAct})`;
+  mvFltBadge.textContent=nMore||'';
+  mvFltBadge.closest('.fbtn').classList.toggle('on',!!nMore);
+  const dl=document.getElementById('mvDateLbl');
+  dl.textContent=(f||to)?`${f?fmtDay(f):'…'} – ${to?fmtDay(to):'…'}`:'Date range';
+  dl.closest('.fbtn').classList.toggle('on',!!(f||to));
+  const msg=bad?'“From” date is after “To” date — the date filter is not applied until this is fixed.':'';
+  mvDateErr.textContent=msg; mvDateBanner.textContent=msg; mvDateBanner.hidden=!bad;
+  mvColsMenu.innerHTML=Object.keys(MV_COLS).map(k=>`<label class="colopt"><input type="checkbox" ${mvState.cols[k]?'checked':''} onchange="mvState.cols['${k}']=this.checked;mvSaveCols();renderMovements()"> ${MV_COLS[k].label}</label>`).join('');
+  // empty states
+  const foot=document.getElementById('mvFoot');
+  if(!list.length){
+    const none=!movements.some(m=>!m.deleted);
+    movTable.innerHTML=none
+      ?`<div class="mv-state"><strong>No movements yet</strong><span>Record a sale or a purchase to start your register.</span><button class="btn primary small" onclick="openMovement(null,'out')">Record sale</button></div>`
+      :`<div class="mv-state"><strong>No movements match these filters</strong><span>Try another tab or date range.</span>${nAct?'<button class="btn ghost small" onclick="mvClearFilters()">Clear filters</button>':''}</div>`;
+    foot.innerHTML='';return;
+  }
+  // pagination (filters are kept while paging)
+  const pages=Math.max(1,Math.ceil(list.length/MV_PAGE));
+  mvState.page=Math.min(Math.max(1,mvState.page),pages);
+  const start=(mvState.page-1)*MV_PAGE, page=list.slice(start,start+MV_PAGE);
+  const pm=new Map(products.map(p=>[p.id,p])), C=mvState.cols;
+  const head=`<tr><th scope="col">Date</th><th scope="col">Product</th>${C.code?'<th scope="col">Code</th>':''}<th scope="col">Type</th>${C.party?'<th scope="col">Supplier / customer</th>':''}${C.ref?'<th scope="col">Reference</th>':''}<th scope="col" class="num">Qty</th>${C.unit?`<th scope="col" class="num">Unit price</th>`:''}<th scope="col" class="num">Value (${cur})</th><th scope="col">Payment</th><th scope="col" class="act"><span class="sr-only">Actions</span></th></tr>`;
+  const rows=page.map(m=>{const p=pm.get(m.product_id)||{name:'(deleted product)'},q=mvSigned(m),st=mvPay(m),sub=mvSubtype(m);
+    return `<tr tabindex="0" data-id="${m.id}" onclick="mvRowClick(event,'${m.id}')" onkeydown="mvRowKey(event,'${m.id}')" aria-label="${esc(p.name)}, ${sub}, ${fmtDay(m.date)}, ${fmtAmt(mvValue(m))} ${cur}">
+      <td>${fmtDay(m.date)}</td><td class="prod">${esc(p.name)}</td>${C.code?`<td class="muted">${esc(p.sku||'')}</td>`:''}
+      <td>${sub}</td>${C.party?`<td class="wrap muted">${esc(partyName(m)||'—')}</td>`:''}${C.ref?`<td class="wrap muted">${esc(m.reference||'—')}</td>`:''}
+      <td class="num ${q>0?'qpos':''}">${fmtSignedQty(q)}</td>${C.unit?`<td class="num">${fmtUnitPrice(m.unit_price)}</td>`:''}
+      <td class="num">${fmtAmt(mvValue(m))}</td>
+      <td><span class="st ${st.k}"${st.d?` title="Paid on ${fmtDay(st.d)}"`:''}>${st.t}</span></td>
+      <td class="act"><button class="iconbtn" aria-haspopup="menu" aria-label="Actions for ${esc(p.name)} ${fmtDay(m.date)}" title="Actions" onclick="event.stopPropagation();openRowMenu(this,'${m.id}')"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button></td></tr>`;}).join('');
+  // mobile cards, grouped by date
+  let cards='',lastDay='';
+  for(const m of page){const p=pm.get(m.product_id)||{name:'(deleted product)'},q=mvSigned(m),st=mvPay(m);
+    if(m.date!==lastDay){cards+=`<div class="mv-day">${fmtDay(m.date,true)}</div>`;lastDay=m.date;}
+    cards+=`<button class="mv-card" data-id="${m.id}" onclick="openMvDetails('${m.id}',this)" aria-label="${esc(p.name)}, ${mvSubtype(m)}, ${fmtAmt(mvValue(m))} ${cur}, ${st.t}">
+      <span class="c-main"><span class="c-name">${esc(p.name)}</span><span class="c-type">${mvSubtype(m)}</span>
+      <span class="c-meta"><span class="${q>0?'qpos':''}">${fmtSignedQty(q)} ${esc(p.unit||'units')}</span> · <span class="st ${st.k}">${st.t}</span></span></span>
+      <span class="c-val">${cur} ${fmtAmt(mvValue(m))}</span></button>`;}
+  movTable.innerHTML=`<div class="reg-scroll"><table class="reg"><thead>${head}</thead><tbody>${rows}</tbody></table></div><div class="mv-cards">${cards}</div>`;
+  foot.innerHTML=`<span>Showing ${start+1}–${start+page.length} of ${list.length.toLocaleString()} movement${list.length===1?'':'s'}</span>
+    <span class="pager"><button class="iconbtn" onclick="mvGo(-1)" ${mvState.page<=1?'disabled':''} aria-label="Previous page">‹</button><span>Page ${mvState.page} of ${pages}</span><button class="iconbtn" onclick="mvGo(1)" ${mvState.page>=pages?'disabled':''} aria-label="Next page">›</button></span>`;
+}
+// tabs: click + arrow keys
+document.getElementById('mvTabs').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(b)mvSetTab(b.dataset.tab);});
+document.getElementById('mvTabs').addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  const tabs=[...document.querySelectorAll('#mvTabs [role=tab]')],i=tabs.findIndex(t=>t.dataset.tab===mvState.tab);
+  const j=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+  e.preventDefault();mvSetTab(tabs[j].dataset.tab);document.querySelector(`#mvTabs [data-tab="${tabs[j].dataset.tab}"]`).focus();
+});
+function mvRowClick(e,id){if(e.target.closest('button,a'))return;openMvDetails(id,e.currentTarget);}
+function mvRowKey(e,id){if(e.key==='Enter'||e.key===' '){e.preventDefault();openMvDetails(id,e.currentTarget);}}
+
+/* ---------- dropdown menus (toolbar + filters) ---------- */
+function toggleMenu(btn){
+  const dd=btn.closest('.dd'),open=!dd.classList.contains('open');closeAllMenus();
+  if(open){dd.classList.add('open');btn.setAttribute('aria-expanded','true');
+    const first=dd.querySelector('.dd-menu [role=menuitem],.dd-menu input,.dd-menu select');if(first)first.focus();}
+}
+function closeAllMenus(){document.querySelectorAll('.dd.open').forEach(d=>{d.classList.remove('open');const b=d.querySelector('.dd-btn');if(b)b.setAttribute('aria-expanded','false');});closeRowMenu();}
+document.addEventListener('click',e=>{if(!e.target.closest('.dd')&&!e.target.closest('.rowmenu'))closeAllMenus();});
+document.addEventListener('keydown',e=>{
+  const items=e.target.closest('.dd-menu,.rowmenu')?[...e.target.closest('.dd-menu,.rowmenu').querySelectorAll('[role=menuitem]')]:[];
+  if(items.length&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();const i=items.indexOf(document.activeElement);
+    items[(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();return;}
+  if(e.key!=='Escape')return;
+  const dd=document.querySelector('.dd.open');
+  if(dd){const b=dd.querySelector('.dd-btn');closeAllMenus();if(b)b.focus();return;}
+  if(_rowMenu){const t=_rowMenu.trigger;closeRowMenu();if(t)t.focus();return;}
+  if(_mvOpen){closeMvDetails();return;}
+  if(document.getElementById('shell').classList.contains('nav-open'))closeNavDrawer();
+});
+
+/* ---------- row action menu (fixed-position so the table never clips it) ---------- */
+let _rowMenu=null;
+function mvActions(m){
+  const a=[{t:'View details',f:trig=>openMvDetails(m.id,trig)}];
+  if(can.delete()){
+    if(m.purchase_id)a.push({t:'Edit batch',f:()=>openPurchase(m.purchase_id)});
+    else a.push({t:'Edit',f:()=>openMovement(m.id)});
+    if(m.type!=='adjustment'&&m.paid===false)a.push({t:'Mark paid…',f:()=>setPaid(m.id)});
+  }
+  if(m.purchase_id&&can.editPurchases()&&purchases.some(p=>p.id===m.purchase_id&&!p.deleted))a.push({t:'Batch change log',f:()=>showBatchHistory(m.purchase_id)});
+  if(can.delete()&&!m.purchase_id)a.push({sep:1},{t:'Delete',danger:1,f:()=>delMovement(m.id)});   // batch lines: delete via the batch, as before
+  return a;
+}
+function openRowMenu(btn,id){
+  const m=movements.find(x=>x.id===id);if(!m)return;
+  if(_rowMenu&&_rowMenu.trigger===btn){closeRowMenu();return;}
+  closeAllMenus();
+  const el=document.createElement('div');el.className='rowmenu';el.setAttribute('role','menu');
+  const acts=mvActions(m);
+  acts.forEach((a,i)=>{if(a.sep){el.appendChild(document.createElement('hr'));return;}
+    const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=a.t;if(a.danger)b.className='danger';
+    b.onclick=()=>{const trig=_rowMenu&&_rowMenu.trigger;closeRowMenu();a.f(trig);};el.appendChild(b);});
+  document.body.appendChild(el);
+  const r=btn.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;
+  el.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';
+  el.style.top=(r.bottom+h+8>innerHeight?Math.max(8,r.top-h-4):r.bottom+4)+'px';
+  btn.setAttribute('aria-expanded','true');
+  _rowMenu={el,trigger:btn};el.querySelector('[role=menuitem]').focus();
+}
+function closeRowMenu(){if(!_rowMenu)return;_rowMenu.el.remove();_rowMenu.trigger.setAttribute('aria-expanded','false');_rowMenu=null;}
+// close on real user scrolling only — a background sync re-render must not close a menu under the user's finger
+['wheel','touchmove'].forEach(ev=>window.addEventListener(ev,e=>{if(_rowMenu&&!_rowMenu.el.contains(e.target))closeRowMenu();},{passive:true}));
+window.addEventListener('resize',()=>closeRowMenu());
+
+/* ---------- details drawer (desktop) / full-screen sheet (mobile) ---------- */
+let _mvOpen=null,_mvTrigger=null;
+function openMvDetails(id,trigger){
+  const m=movements.find(x=>x.id===id);if(!m)return;
+  closeAllMenus();
+  const p=products.find(x=>x.id===m.product_id)||{name:'(deleted product)'},cur=org.currency||'RWF',st=mvPay(m),q=mvSigned(m),sub=mvSubtype(m);
+  const pu=m.purchase_id?purchases.find(x=>x.id===m.purchase_id&&!x.deleted):null;
+  const partyLbl=m.type==='out'?'Customer':m.type==='in'?'Supplier':'Party';
+  const rows=[
+    ['Payment', st.k==='paid'&&st.d?`Paid on ${fmtDay(st.d)}`:st.t],
+    ['Product', esc(p.name)+(p.sku?` <span class="muted" style="font-weight:500">· ${esc(p.sku)}</span>`:'')],
+    ['Quantity', `${fmtSignedQty(q)} ${esc(p.unit||'units')}`],
+    [m.purchase_id?'Landed unit cost':m.type==='adjustment'?'Unit cost (average)':m.type==='out'?'Unit sale price':'Unit cost', fmtUnitPrice(m.unit_price)],
+  ];
+  if(m.type!=='adjustment')rows.push([partyLbl, esc(partyName(m)||'Not specified')]);
+  rows.push(['Reference', esc(m.reference||'—')],['Date', fmtDay(m.date)]);
+  if(m.purchase_id)rows.push(['Batch ID', `<span title="${esc(m.purchase_id)}">${esc(String(m.purchase_id).slice(0,8))}</span>`+(pu?` <span class="muted" style="font-weight:500">· ${pu.basis==='quantity'?'by quantity':'by value'}</span>`:'')]);
+  const acts=[];
+  if(m.purchase_id){
+    if(can.editPurchases()&&pu)acts.push(`<button class="btn primary" onclick="mvDrawerAct(()=>openPurchase('${m.purchase_id}'))">Open landed batch</button>`);
+    if(can.editPurchases()&&pu)acts.push(`<button class="btn ghost" onclick="mvDrawerAct(()=>showBatchHistory('${m.purchase_id}'))">Change log</button>`);
+  }else if(can.delete()){
+    acts.push(`<button class="btn primary" onclick="mvDrawerAct(()=>openMovement('${m.id}'))">Edit</button>`);
+  }
+  if(can.delete()&&m.type!=='adjustment'&&m.paid===false)acts.push(`<button class="btn ghost" onclick="mvDrawerAct(()=>setPaid('${m.id}'))">Mark paid…</button>`);
+  if(can.delete()&&!m.purchase_id)acts.push(`<button class="btn danger-o" onclick="mvDrawerAct(()=>delMovement('${m.id}'))">Delete</button>`);
+  mvDrawerSub.textContent=`${fmtDay(m.date)} · ${sub}`;
+  mvDrawerBody.innerHTML=`<div class="d-val-label">Transaction value</div><div class="d-val">${cur} ${fmtAmt(mvValue(m))}</div>
+    <dl class="dl">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    ${m.purchase_id?`<div class="d-note"><b>Batch-linked transaction</b><span>Its landed cost comes from the batch allocation. Edit it through the landed batch so transport and tax are re-allocated correctly.</span></div>`:''}
+    ${acts.length?`<div class="d-actions">${acts.join('')}</div>`:'<div class="note">Viewing only — your role cannot change movements.</div>'}`;
+  _mvTrigger=trigger||document.activeElement;_mvOpen=id;
+  mvDrawer.hidden=false;mvScrim.classList.add('open');document.body.style.overflow='hidden';
+  if(!(history.state&&history.state.mvDrawer))history.pushState({mvDrawer:1},'');   // phone back button closes the sheet
+  mvDrawer.querySelector('.drawer-head .iconbtn').focus();
+}
+function closeMvDetails(fromPop){
+  if(!_mvOpen)return;const id=_mvOpen;_mvOpen=null;
+  mvDrawer.hidden=true;mvScrim.classList.remove('open');document.body.style.overflow='';
+  if(!fromPop&&history.state&&history.state.mvDrawer)history.back();
+  const t=(_mvTrigger&&document.body.contains(_mvTrigger))?_mvTrigger:document.querySelector(`[data-id="${id}"]`);
+  if(t&&t.focus)t.focus();_mvTrigger=null;
+}
+function mvDrawerAct(fn){closeMvDetails();fn();}
+window.addEventListener('popstate',()=>{if(_mvOpen)closeMvDetails(true);});
+mvDrawer.addEventListener('keydown',e=>{               // keep keyboard focus inside the open drawer
+  if(e.key!=='Tab')return;const f=[...mvDrawer.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled&&x.offsetParent!==null);
+  if(!f.length)return;const a=f[0],z=f[f.length-1];
+  if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}
+});
+
+/* ---------- export of the filtered register (client-side CSV, stored values at full precision) ---------- */
+function exportMovements(){
+  const list=mvFiltered();if(!list.length){toast('Nothing to export for these filters');return;}
+  const pm=new Map(products.map(p=>[p.id,p]));
+  let csv='Date,Product,Code,Type,Supplier / customer,Reference,Quantity,Unit,Unit price,Value ('+(org.currency||'RWF')+'),Payment,Paid date,Batch ID\n';
+  for(const m of list){const p=pm.get(m.product_id)||{},st=mvPay(m);
+    csv+=[m.date,csvEsc(p.name),csvEsc(p.sku),mvSubtype(m),csvEsc(partyName(m)),csvEsc(m.reference),mvSigned(m),csvEsc(p.unit),Number(m.unit_price)||0,mvValue(m),st.t,st.d||'',m.purchase_id||''].join(',')+'\n';}
+  const b=new Blob([csv],{type:'text/csv'}),u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download=`movements_${today()}.csv`;a.click();URL.revokeObjectURL(u);toast(`Exported ${list.length} movement${list.length===1?'':'s'}`);
 }
 function renderPurchasesList(){
   const el=document.getElementById('purchaseList');if(!el)return;
@@ -1371,7 +1913,7 @@ function renderContacts(){
     <td class="num">${fmt(contactTotal(kind,c.id))}</td>
     <td class="num ${bal>0?'neg':''}">${fmt(bal)}</td>
     ${can.editContacts()?`<td class="num"><button class="btn ghost small" onclick="openContact('${kind}','${c.id}')">Edit</button></td>`:''}</tr>`;}).join('')}</tbody>
-    <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total outstanding ${balCol.toLowerCase()}</td><td></td><td></td>
+    <tfoot><tr style="font-weight:700;background:var(--tint)"><td>Total outstanding ${balCol.toLowerCase()}</td><td></td><td></td>
       <td class="num neg">${fmt(list.reduce((s,c)=>s+contactBalance(kind,c.id),0))}</td>${can.editContacts()?'<td></td>':''}</tr></tfoot></table>`
     :`<div class="empty">No ${kind} yet.</div>`;
 }
@@ -1411,7 +1953,7 @@ function renderExpenses(){
     <td class="num">${fmt(e.amount)}</td>
     <td>${credit?`<span class="pill out">credit</span>${can.editExpenses()?` <a style="cursor:pointer;color:var(--green);font-weight:600;font-size:12px" onclick="payExpense('${e.id}')">mark paid</a>`:''}`:'<span class="pill in">paid</span>'}</td>
     ${can.editExpenses()?`<td class="num"><button class="btn ghost small" onclick="openExpense('${e.id}')">Edit</button> <button class="btn danger small" onclick="delExpense('${e.id}')">✕</button></td>`:''}</tr>`;}).join('')}</tbody>
-    <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td></td><td></td><td></td><td class="num">${fmt(total)}</td><td></td>${can.editExpenses()?'<td></td>':''}</tr></tfoot></table></div>`
+    <tfoot><tr style="font-weight:700;background:var(--tint)"><td>Total</td><td></td><td></td><td></td><td class="num">${fmt(total)}</td><td></td>${can.editExpenses()?'<td></td>':''}</tr></tfoot></table></div>`
     :'<div class="table-wrap"><div class="empty">No expenses for this filter.</div></div>';
   expTable.innerHTML=table;
 }
@@ -1838,7 +2380,7 @@ async function delRepayment(id){
 let _opRec=[], _opPay=[];
 function opContactName(kind,id){const c=(kind==='rec'?customers:suppliers).find(x=>x.id===id);return c?c.name:'(removed)';}
 function openingTableHTML(o){
-  const row=(l,v,b)=>`<tr${b?' style="font-weight:700;background:#faf7f0"':''}><td>${l}</td><td class="num">${fmt(v)}</td></tr>`;
+  const row=(l,v,b)=>`<tr${b?' style="font-weight:700;background:var(--tint)"':''}><td>${l}</td><td class="num">${fmt(v)}</td></tr>`;
   return `<div class="table-wrap"><table><tbody>
     <tr><th colspan="2">Assets</th></tr>
     ${row('Cash &amp; bank',o.cash)}${row('Inventory (stock in the app at go-live)',o.inv)}
@@ -1961,13 +2503,13 @@ function renderPnL(f,t){
     ${expByCat.length?`<div class="report-head"><h3 class="serif">Operating expenses</h3></div>
     <div class="table-wrap"><table><thead><tr><th>Category</th><th class="num">Amount</th></tr></thead>
       <tbody>${expByCat.map(r=>`<tr><td>${esc(r.cat)}</td><td class="num">${fmt(r.amt)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total expenses</td><td class="num">${fmt(totalExp)}</td></tr></tfoot></table></div>`:''}
+      <tfoot><tr style="font-weight:700;background:var(--tint)"><td>Total expenses</td><td class="num">${fmt(totalExp)}</td></tr></tfoot></table></div>`:''}
     <div class="report-head"><h3 class="serif">Product breakdown</h3></div>
     <div class="table-wrap">${rows.length?`<table><thead><tr><th>Product</th><th class="num">Sold</th><th class="num">Revenue</th><th class="num">Gross profit</th><th class="num">Purchased</th><th class="num">Closing qty</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td>${esc(r.name)}<div class="muted" style="font-size:12px">${esc(r.sku||'')}</div></td>
         <td class="num">${num(r.sQ)}</td><td class="num">${fmt(r.sV)}</td><td class="num ${r.profit>=0?'pos':'neg'}">${fmt(r.profit)}</td>
         <td class="num">${num(r.pQ)}</td><td class="num">${num(r.close)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td></td><td class="num">${fmt(revenue)}</td><td class="num ${gross>=0?'pos':'neg'}">${fmt(gross)}</td><td></td><td></td></tr></tfoot></table>`
+      <tfoot><tr style="font-weight:700;background:var(--tint)"><td>Total</td><td></td><td class="num">${fmt(revenue)}</td><td class="num ${gross>=0?'pos':'neg'}">${fmt(gross)}</td><td></td><td></td></tr></tfoot></table>`
       :'<div class="empty">No activity in this period.</div>'}</div>
     <div class="note">Costing: <strong>${org.costing==='average'?'Weighted average':'Standard cost'}</strong>.</div>`;
   let csv=`${org.name} - Profit & Loss,${f} to ${t}\n\nMetric,Amount (${org.currency})\n`;
@@ -2033,7 +2575,7 @@ function renderCashFlow(f,t){
     <div class="report-head"><h3 class="serif">Monthly cash movement</h3></div>
     <div class="table-wrap"><table><thead><tr><th>Month</th><th class="num">Cash in</th><th class="num">Cash out</th><th class="num">Net</th></tr></thead>
       <tbody>${months.map(r=>`<tr><td>${r.mo}</td><td class="num pos">${fmt(r.ci)}</td><td class="num neg">${fmt(r.co)}</td><td class="num ${r.net>=0?'pos':'neg'}">${fmt(r.net)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td class="num">${fmt(totIn)}</td><td class="num">${fmt(totOut)}</td><td class="num ${totalNet>=0?'pos':'neg'}">${fmt(totalNet)}</td></tr></tfoot></table></div>
+      <tfoot><tr style="font-weight:700;background:var(--tint)"><td>Total</td><td class="num">${fmt(totIn)}</td><td class="num">${fmt(totOut)}</td><td class="num ${totalNet>=0?'pos':'neg'}">${fmt(totalNet)}</td></tr></tfoot></table></div>
     <div class="note">Cash in/out include operating (sales, purchases, expenses) and financing (capital, drawings, loan drawdowns and principal repayments). Loan <strong>interest</strong> sits in operating expenses, so only loan <strong>principal</strong> appears under financing — no double count. Cash is counted on the date it <strong>actually moved</strong> — for a credit item settled later, its payment date. Items still on credit are excluded until paid.</div>`;
   let csv=`${org.name} - Cash Flow,${f} to ${t}\n\nMetric,Amount (${org.currency})\n`;
   csv+=`Operating in (paid sales),${inflow}\nOperating out,${outflow}\n  purchases,${outPurch}\n  expenses,${outExp}\nOperating net,${opNet}\n`;
@@ -2059,7 +2601,7 @@ function renderExpensesReport(f,t){
     </div>
     <div class="table-wrap">${rows.length?`<table><thead><tr><th>Category</th><th class="num">Entries</th><th class="num">Amount</th><th class="num">% of total</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td>${esc(r.cat)}</td><td class="num">${r.n}</td><td class="num">${fmt(r.amt)}</td><td class="num">${total>0?(r.amt/total*100).toFixed(1):'0'}%</td></tr>`).join('')}</tbody>
-      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td></td><td class="num">${fmt(total)}</td><td class="num">100%</td></tr></tfoot></table>`
+      <tfoot><tr style="font-weight:700;background:var(--tint)"><td>Total</td><td></td><td class="num">${fmt(total)}</td><td class="num">100%</td></tr></tfoot></table>`
       :'<div class="empty">No expenses in this period.</div>'}</div>`;
   let csv=`${org.name} - Expenses by Category,${f} to ${t}\n\nTotal,${total}\nPaid,${paid}\nUnpaid,${unpaid}\n\nCategory,Entries,Amount,% of total\n`;
   rows.forEach(r=>csv+=`${csvEsc(r.cat)},${r.n},${r.amt},${total>0?(r.amt/total*100).toFixed(1):'0'}\n`);
@@ -2081,7 +2623,7 @@ function renderValuation(t){
     <div class="table-wrap">${rows.length?`<table><thead><tr><th>Product</th><th>Category</th><th class="num">On hand</th><th class="num">Unit cost</th><th class="num">Cost value</th><th class="num">Retail value</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td>${esc(r.name)}<div class="muted" style="font-size:12px">${esc(r.sku||'')}</div></td><td class="muted">${esc(r.cat||'')}</td>
         <td class="num">${num(r.q)}</td><td class="num">${num(r.uc)}</td><td class="num">${fmt(r.cost)}</td><td class="num">${fmt(r.retail)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td><td></td><td></td><td></td><td class="num">${fmt(tCost)}</td><td class="num">${fmt(tRetail)}</td></tr></tfoot></table>`
+      <tfoot><tr style="font-weight:700;background:var(--tint)"><td>Total</td><td></td><td></td><td></td><td class="num">${fmt(tCost)}</td><td class="num">${fmt(tRetail)}</td></tr></tfoot></table>`
       :'<div class="empty">No stock on hand at this date.</div>'}</div>
     <div class="note">Valued at <strong>${org.costing==='average'?'weighted-average':'standard'}</strong> cost. Uses the <strong>To</strong> date as the "as at" date.</div>`;
   let csv=`${org.name} - Inventory Valuation,as at ${t}\n\nProduct,Code,Category,On hand,Unit cost,Cost value,Retail value\n`;
@@ -2124,7 +2666,7 @@ function renderAging(t){
     <div class="table-wrap">${rows.length?`<table><thead><tr><th>Product</th>${B.map(b=>`<th class="num">${b}</th>`).join('')}<th class="num">Total</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td>${esc(r.name)}<div class="muted" style="font-size:12px">${esc(r.sku||'')}</div></td>
         ${r.buckets.map((v,i)=>`<td class="num ${i===3&&v>0?'neg':''}">${v>0?fmt(v):'—'}</td>`).join('')}<td class="num"><strong>${fmt(r.tot)}</strong></td></tr>`).join('')}</tbody>
-      <tfoot><tr style="font-weight:700;background:#faf7f0"><td>Total</td>${totals.map(v=>`<td class="num">${fmt(v)}</td>`).join('')}<td class="num">${fmt(grand)}</td></tr></tfoot></table>`
+      <tfoot><tr style="font-weight:700;background:var(--tint)"><td>Total</td>${totals.map(v=>`<td class="num">${fmt(v)}</td>`).join('')}<td class="num">${fmt(grand)}</td></tr></tfoot></table>`
       :'<div class="empty">No stock on hand at this date.</div>'}</div>
     <div class="note">Ages computed by FIFO (oldest stock sold first), valued at purchase cost of each remaining layer. Opening stock is aged from a product's first recorded transaction. Days bucketed relative to the <strong>To</strong> date.</div>`;
   let csv=`${org.name} - Stock Aging,as at ${t}\n\nProduct,Code,${B.join(',')},Total\n`;
